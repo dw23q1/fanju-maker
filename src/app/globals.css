@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #fbf6ee;
+  --color-paper: #fffdf9;
+  --color-ink: #2a2019;
+  --color-muted: #7a6a5c;
+  --color-line: #eadfce;
+  --color-chili: #c8441b;
+  --color-chili-dark: #a33512;
+  --color-jade: #2f7d62;
+  --color-sesame: #f2e6d4;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "Songti SC", "Noto Serif SC", "STSong", serif;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.card {
+  @apply rounded-2xl border border-line bg-paper p-4 shadow-[0_1px_0_#eadfce];
+}
+.btn {
+  @apply inline-flex items-center justify-center gap-1 rounded-full bg-chili px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-chili-dark disabled:opacity-50;
+}
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-1 rounded-full border border-line bg-paper px-4 py-2 text-sm font-medium text-ink transition hover:bg-sesame;
+}
+.btn-link {
+  @apply text-sm text-muted underline underline-offset-4 hover:text-ink;
+}
+.field {
+  @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[15px] outline-none focus:border-chili;
+}
+.label {
+  @apply mb-1.5 block text-sm font-semibold;
+}
+.chip {
+  @apply inline-flex items-center rounded-full bg-sesame px-2.5 py-0.5 text-xs text-ink;
+}
+.h-display {
+  font-family: var(--font-display);
+}

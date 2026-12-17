@@ -1,0 +1,215 @@
+// 饭局交友网站 MVP 数据模型
+// 本地开发用 SQLite；上线时把 provider 换成 postgresql 并改用对应 adapter 即可。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String?  @unique
+  googleId      String?  @unique
+  appleId       String?  @unique
+  createdAt     DateTime @default(now())
+
+  // F1 资料（报名前必填）
+  nickname      String?
+  avatarUrl     String?
+  ageRange      String? // "18-21" | "22-25" | "26-30" | "30+"
+  bio           String?
+  tags          String   @default("[]") // JSON string[]，3 个兴趣标签
+  school        String?
+  major         String?
+
+  // F2 餐厅偏好
+  cuisines      String   @default("[]") // JSON string[]
+  dietary       String? // 忌口，自由文本
+  favRestaurants String  @default("[]") // JSON string[]
+
+  // F3 区域与预算
+  areas         String   @default("[]") // JSON string[]，如 ["CBD","Ultimo"]
+  maxDistanceKm Int?
+  budgetMin     Int? // 人均 AUD
+  budgetMax     Int?
+
+  sessions      Session[]
+  hosted        Meetup[]        @relation("host")
+  memberships   MeetupMember[]
+  matchRequests MatchRequest[]
+  messages      MeetupMessage[]
+  ratingsGiven  Rating[]        @relation("rater")
+  ratingsGot    Rating[]        @relation("ratee")
+  blocksMade    Block[]         @relation("blocker")
+  blocksGot     Block[]         @relation("blocked")
+  reportsMade   Report[]        @relation("reporter")
+  reportsGot    Report[]        @relation("reported")
+  pollVotes     PollVote[]
+  invites       MeetupInvite[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// 邮箱登录的一次性链接
+model LoginToken {
+  tokenHash String   @id
+  email     String
+  expiresAt DateTime
+}
+
+model Meetup {
+  id           String   @id @default(cuid())
+  hostId       String
+  host         User     @relation("host", fields: [hostId], references: [id])
+  createdAt    DateTime @default(now())
+
+  mode         String   @default("USER") // USER 用户发起 | SYSTEM 系统凑局
+  title        String
+  theme        String? // F12 主题标签
+  cuisine      String?
+  restaurant   String
+  address      String
+  area         String
+  budgetMin    Int?
+  budgetMax    Int?
+  minSize      Int      @default(4)
+  maxSize      Int      @default(6)
+  startsAt     DateTime? // 投票未定时为空
+  note         String?
+
+  // isPublic=false：熟人复约，只有被邀请的人和拿到邀请链接的人能看到（F13）
+  // isPublic=true：出现在饭局广场，陌生人可报名
+  isPublic     Boolean  @default(true)
+  inviteToken  String   @unique @default(cuid())
+
+  cancelled    Boolean  @default(false)
+
+  members      MeetupMember[]
+  messages     MeetupMessage[]
+  ratings      Rating[]
+  pollOptions  PollOption[]
+  reports      Report[]
+  invites      MeetupInvite[]
+}
+
+// F13 从饭友列表直接邀请
+model MeetupInvite {
+  meetupId  String
+  userId    String
+  createdAt DateTime @default(now())
+  meetup    Meetup   @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetupId, userId])
+}
+
+model MeetupMember {
+  id          String    @id @default(cuid())
+  meetupId    String
+  userId      String
+  joinedAt    DateTime  @default(now())
+  confirmedAt DateTime? // F9 成局后确认出席
+  cancelledAt DateTime?
+  meetup      Meetup    @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetupId, userId])
+}
+
+// F5 饭前留言板（饭后关闭）
+model MeetupMessage {
+  id        String   @id @default(cuid())
+  meetupId  String
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+  meetup    Meetup   @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// F4 系统凑局：报名一个时间段
+model MatchRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  slot      DateTime // 饭局开始时间（固定时段，如周五 19:00）
+  area      String
+  createdAt DateTime @default(now())
+  meetupId  String? // 凑成后填上
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slot])
+}
+
+// F6 饭后选择：AGAIN 想再见 | NEUTRAL 无所谓 | NEVER 不想再见
+model Rating {
+  id        String   @id @default(cuid())
+  meetupId  String
+  raterId   String
+  rateeId   String
+  value     String
+  createdAt DateTime @default(now())
+  meetup    Meetup   @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  rater     User     @relation("rater", fields: [raterId], references: [id], onDelete: Cascade)
+  ratee     User     @relation("ratee", fields: [rateeId], references: [id], onDelete: Cascade)
+
+  @@unique([meetupId, raterId, rateeId])
+}
+
+// 手动拉黑（信任与安全）
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+}
+
+// 举报：NO_SHOW 缺席（F9）| ABUSE 骚扰等
+model Report {
+  id         String   @id @default(cuid())
+  reporterId String
+  reportedId String
+  meetupId   String?
+  kind       String
+  note       String?
+  status     String   @default("OPEN") // OPEN | UPHELD | DISMISSED（申诉后人工处理）
+  createdAt  DateTime @default(now())
+  reporter   User     @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported   User     @relation("reported", fields: [reportedId], references: [id], onDelete: Cascade)
+  meetup     Meetup?  @relation(fields: [meetupId], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, reportedId, meetupId, kind])
+}
+
+// F14 约时间投票
+model PollOption {
+  id       String     @id @default(cuid())
+  meetupId String
+  startsAt DateTime
+  meetup   Meetup     @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  votes    PollVote[]
+}
+
+model PollVote {
+  id        String     @id @default(cuid())
+  optionId  String
+  voterKey  String // 登录用户 = "u:<id>"；未注册访客 = "g:<随机串>"
+  name      String
+  userId    String?
+  value     String // YES | MAYBE | NO
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([optionId, voterKey])
+}

@@ -1,0 +1,422 @@
+"use server";
+
+import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  appUrl,
+  createSession,
+  destroySession,
+  devLoginEnabled,
+  findOrCreateUser,
+  getCurrentUser,
+  hashToken,
+  randomToken,
+  requireProfile,
+  requireUser,
+} from "@/lib/auth";
+import { AGE_RANGES, AREAS, CUISINES, GROUP_MAX, GROUP_MIN, THEMES } from "@/lib/constants";
+import { db } from "@/lib/db";
+import { toList } from "@/lib/json";
+import { active, canSee, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
+import { isProfileComplete } from "@/lib/profile";
+import { hasStarted } from "@/lib/rules";
+import { runMatching } from "@/lib/runMatching";
+import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
+import { parseLocal, upcomingSlots } from "@/lib/time";
+import { sendLoginEmail } from "@/lib/email";
+
+const fail = (path: string, msg: string): never => {
+  const sep = path.includes("?") ? "&" : "?";
+  redirect(`${path}${sep}error=${encodeURIComponent(msg)}`);
+};
+
+const safeNext = (v: FormDataEntryValue | null) => {
+  const s = typeof v === "string" ? v : "";
+  return s.startsWith("/") && !s.startsWith("//") ? s : "/meetups";
+};
+
+/* ---------------- 登录 ---------------- */
+
+export async function devLogin(formData: FormData) {
+  if (!devLoginEnabled()) fail("/login", "开发登录未开启");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!z.email().safeParse(email).success) fail("/login", "邮箱格式不对");
+  const user = await findOrCreateUser({ email });
+  await createSession(user.id);
+  redirect(safeNext(formData.get("next")));
+}
+
+export async function emailLogin(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const next = safeNext(formData.get("next"));
+  if (!z.email().safeParse(email).success) fail("/login", "邮箱格式不对");
+  const token = randomToken();
+  await db.loginToken.create({
+    data: { tokenHash: hashToken(token), email, expiresAt: new Date(Date.now() + 15 * 60000) },
+  });
+  const link = `${appUrl()}/api/auth/email?token=${token}&next=${encodeURIComponent(next)}`;
+  await sendLoginEmail(email, link);
+  redirect(`/login?sent=1`);
+}
+
+export async function logout() {
+  await destroySession();
+  redirect("/");
+}
+
+/* ---------------- F1–F3 资料与偏好 ---------------- */
+
+const pick = <T extends readonly string[]>(values: string[], allowed: T) =>
+  values.filter((v) => (allowed as readonly string[]).includes(v));
+
+export async function saveProfile(formData: FormData) {
+  const user = await requireUser("/profile");
+  const text = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
+  const num = (k: string) => {
+    const n = Number(formData.get(k));
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+  };
+  const tags = String(formData.get("tags") ?? "")
+    .split(/[,，、\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+  const ageRange = text("ageRange", 10);
+  const avatarUrl = text("avatarUrl", 500);
+  if (avatarUrl && !/^https:\/\//.test(avatarUrl)) fail("/profile", "头像链接需要以 https:// 开头");
+  let budgetMin = num("budgetMin");
+  let budgetMax = num("budgetMax");
+  if (budgetMin && budgetMax && budgetMin > budgetMax) [budgetMin, budgetMax] = [budgetMax, budgetMin];
+
+  const updated = await db.user.update({
+    where: { id: user.id },
+    data: {
+      nickname: text("nickname", 20),
+      avatarUrl,
+      ageRange: ageRange && (AGE_RANGES as readonly string[]).includes(ageRange) ? ageRange : null,
+      bio: text("bio", 80),
+      tags: toList(tags),
+      school: text("school", 40),
+      major: text("major", 40),
+      cuisines: toList(pick(formData.getAll("cuisines").map(String), CUISINES)),
+      dietary: text("dietary", 60),
+      favRestaurants: toList(
+        String(formData.get("favRestaurants") ?? "")
+          .split(/\n/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 10),
+      ),
+      areas: toList(pick(formData.getAll("areas").map(String), AREAS)),
+      maxDistanceKm: num("maxDistanceKm"),
+      budgetMin,
+      budgetMax,
+    },
+  });
+  const next = safeNext(formData.get("next"));
+  if (!isProfileComplete(updated)) fail(`/profile?next=${encodeURIComponent(next)}`, "资料还没填完：昵称、年龄段、一句话介绍和至少 3 个兴趣标签都是必填");
+  redirect(`${next}${next.includes("?") ? "&" : "?"}saved=1`);
+}
+
+/* ---------------- F4 / F12 / F13 / F14 发起饭局 ---------------- */
+
+export async function createMeetup(formData: FormData) {
+  const user = await requireProfile("/meetups/new");
+  const s = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max);
+  const n = (k: string) => {
+    const v = Number(formData.get(k));
+    return Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+  };
+  const title = s("title", 40);
+  const restaurant = s("restaurant", 60);
+  const address = s("address", 120);
+  const area = s("area", 40);
+  if (!title || !restaurant || !address) fail("/meetups/new", "标题、餐厅和地址都要填");
+  if (!(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
+  const theme = s("theme", 20);
+  const cuisine = s("cuisine", 20);
+  const maxSize = Math.min(GROUP_MAX, Math.max(GROUP_MIN, n("maxSize") ?? GROUP_MAX));
+
+  const timeMode = s("timeMode", 10);
+  let startsAt: Date | null = null;
+  let options: Date[] = [];
+  if (timeMode === "poll") {
+    options = formData
+      .getAll("option")
+      .map((v) => parseLocal(String(v)))
+      .filter((d): d is Date => Boolean(d && d > new Date()));
+    options = [...new Map(options.map((d) => [d.getTime(), d])).values()];
+    if (options.length < 2) fail("/meetups/new", "投票至少要 2 个将来的候选时间");
+  } else {
+    startsAt = parseLocal(s("startsAt", 20));
+    if (!startsAt || startsAt <= new Date()) fail("/meetups/new", "请选一个将来的时间");
+  }
+
+  const friendIds = new Set(await getFriendIds(user.id));
+  const invitees = formData.getAll("invite").map(String).filter((id) => friendIds.has(id));
+  const isPublic = formData.get("isPublic") === "on";
+
+  const meetup = await db.meetup.create({
+    data: {
+      hostId: user.id,
+      title,
+      theme: (THEMES as readonly string[]).includes(theme) ? theme : null,
+      cuisine: (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
+      restaurant,
+      address,
+      area,
+      budgetMin: n("budgetMin"),
+      budgetMax: n("budgetMax"),
+      maxSize,
+      startsAt,
+      note: s("note", 200) || null,
+      isPublic,
+      members: { create: { userId: user.id, confirmedAt: new Date() } },
+      invites: { create: invitees.map((userId) => ({ userId })) },
+      pollOptions: { create: options.map((d) => ({ startsAt: d })) },
+    },
+  });
+  redirect(`/meetups/${meetup.id}?created=1`);
+}
+
+/** 报名规则：资料完整、没满、不和“不想再见”的人同桌、缺席过多不能报陌生人局。 */
+async function joinError(meetupId: string, userId: string, token?: string | null) {
+  const m = await loadMeetup(meetupId);
+  if (!m) return "饭局不存在";
+  if (!canSee(m, userId, token)) return "这是熟人局，需要邀请链接";
+  const phase = phaseOf(m);
+  if (!["PLANNING", "OPEN", "FORMED"].includes(phase)) return "这个饭局已经不能报名了";
+  if (membershipOf(m, userId)) return null;
+  if (active(m.members).length >= m.maxSize) return "人满了";
+  const avoid = await getAvoidSet(userId);
+  if (active(m.members).some((x) => avoid.has(x.userId))) return "这个饭局暂时无法加入";
+  const invited = m.invites.some((i) => i.userId === userId) || token === m.inviteToken;
+  if (!invited && (await isRestricted(userId))) return "缺席记录较多，暂时不能报名陌生人饭局（可以在“我的”里申诉）";
+  return null;
+}
+
+export async function joinMeetup(meetupId: string, token: string | null) {
+  const back = `/meetups/${meetupId}${token ? `?t=${token}` : ""}`;
+  const user = await requireProfile(back);
+  const err = await joinError(meetupId, user.id, token);
+  if (err) fail(back, err);
+  await db.meetupMember.upsert({
+    where: { meetupId_userId: { meetupId, userId: user.id } },
+    create: { meetupId, userId: user.id },
+    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date() },
+  });
+  revalidatePath(`/meetups/${meetupId}`);
+  redirect(back);
+}
+
+export async function leaveMeetup(meetupId: string) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  const m = await loadMeetup(meetupId);
+  if (!m) fail("/meetups", "饭局不存在");
+  if (m!.hostId === user.id && m!.mode === "USER") fail(`/meetups/${meetupId}`, "发起人请用“取消饭局”");
+  if (hasStarted(m!.startsAt)) fail(`/meetups/${meetupId}`, "饭局已经开始，不能退出");
+  await db.meetupMember.updateMany({
+    where: { meetupId, userId: user.id, cancelledAt: null },
+    data: { cancelledAt: new Date() },
+  });
+  if (m!.mode === "SYSTEM") {
+    await db.matchRequest.deleteMany({ where: { userId: user.id, meetupId } });
+  }
+  redirect(`/meetups/${meetupId}`);
+}
+
+export async function confirmAttendance(meetupId: string) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  await db.meetupMember.updateMany({
+    where: { meetupId, userId: user.id, cancelledAt: null },
+    data: { confirmedAt: new Date() },
+  });
+  redirect(`/meetups/${meetupId}`);
+}
+
+export async function cancelMeetup(meetupId: string) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  const m = await db.meetup.findUnique({ where: { id: meetupId } });
+  if (!m || m.hostId !== user.id) fail(`/meetups/${meetupId}`, "只有发起人能取消");
+  await db.meetup.update({ where: { id: meetupId }, data: { cancelled: true } });
+  redirect(`/meetups/${meetupId}`);
+}
+
+/* ---------------- F5 饭前留言板 ---------------- */
+
+export async function postMessage(meetupId: string, formData: FormData) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  const m = await loadMeetup(meetupId);
+  const body = String(formData.get("body") ?? "").trim().slice(0, 200);
+  if (!m || !body) redirect(`/meetups/${meetupId}`);
+  const phase = phaseOf(m!);
+  if (!membershipOf(m!, user.id) || !["FORMED"].includes(phase)) fail(`/meetups/${meetupId}`, "留言板只在成局后、饭局结束前开放");
+  await db.meetupMessage.create({ data: { meetupId, userId: user.id, body } });
+  revalidatePath(`/meetups/${meetupId}`);
+  redirect(`/meetups/${meetupId}?posted=1#board`);
+}
+
+/* ---------------- F6 饭后选择 ---------------- */
+
+export async function submitRatings(meetupId: string, formData: FormData) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  const m = await loadMeetup(meetupId);
+  if (!m || phaseOf(m) !== "ENDED" || !membershipOf(m, user.id)) fail(`/meetups/${meetupId}`, "饭局结束后才能选");
+  const others = active(m!.members).filter((x) => x.userId !== user.id);
+  for (const o of others) {
+    const value = String(formData.get(`r_${o.userId}`) ?? "");
+    if (!["AGAIN", "NEUTRAL", "NEVER"].includes(value)) continue;
+    await db.rating.upsert({
+      where: { meetupId_raterId_rateeId: { meetupId, raterId: user.id, rateeId: o.userId } },
+      create: { meetupId, raterId: user.id, rateeId: o.userId, value },
+      update: { value },
+    });
+  }
+  redirect(`/meetups/${meetupId}?rated=1`);
+}
+
+/* ---------------- F9 缺席、举报、拉黑 ---------------- */
+
+export async function reportNoShow(meetupId: string, reportedId: string) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  const m = await loadMeetup(meetupId);
+  if (!m || !hasStarted(m.startsAt) || !membershipOf(m, user.id) || !membershipOf(m, reportedId) || reportedId === user.id)
+    fail(`/meetups/${meetupId}`, "只能在饭局开始后举报同桌缺席");
+  await db.report.upsert({
+    where: { reporterId_reportedId_meetupId_kind: { reporterId: user.id, reportedId, meetupId, kind: "NO_SHOW" } },
+    create: { reporterId: user.id, reportedId, meetupId, kind: "NO_SHOW" },
+    update: {},
+  });
+  redirect(`/meetups/${meetupId}?reported=1`);
+}
+
+export async function reportUser(formData: FormData) {
+  const user = await requireUser();
+  const reportedId = String(formData.get("reportedId") ?? "");
+  const meetupId = String(formData.get("meetupId") ?? "") || null;
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
+  const back = meetupId ? `/meetups/${meetupId}` : "/friends";
+  if (!reportedId || reportedId === user.id) fail(back, "举报对象不对");
+  await db.report.upsert({
+    where: { reporterId_reportedId_meetupId_kind: { reporterId: user.id, reportedId, meetupId: meetupId as string, kind: "ABUSE" } },
+    create: { reporterId: user.id, reportedId, meetupId, kind: "ABUSE", note },
+    update: { note },
+  });
+  await db.block.upsert({
+    where: { blockerId_blockedId: { blockerId: user.id, blockedId: reportedId } },
+    create: { blockerId: user.id, blockedId: reportedId },
+    update: {},
+  });
+  redirect(`${back}?reported=1`);
+}
+
+export async function blockUser(formData: FormData) {
+  const user = await requireUser();
+  const blockedId = String(formData.get("blockedId") ?? "");
+  const back = safeNext(formData.get("back"));
+  if (blockedId && blockedId !== user.id) {
+    await db.block.upsert({
+      where: { blockerId_blockedId: { blockerId: user.id, blockedId } },
+      create: { blockerId: user.id, blockedId },
+      update: {},
+    });
+  }
+  redirect(`${back}${back.includes("?") ? "&" : "?"}blocked=1`);
+}
+
+export async function appealAbsence(formData: FormData) {
+  const user = await requireUser("/me");
+  const ids = formData.getAll("reportId").map(String);
+  await db.report.updateMany({
+    where: { id: { in: ids }, reportedId: user.id, kind: "NO_SHOW", status: "OPEN" },
+    data: { status: "APPEALED", note: String(formData.get("note") ?? "").slice(0, 300) || null },
+  });
+  redirect("/me?appealed=1");
+}
+
+/* ---------------- F14 约时间投票（免注册） ---------------- */
+
+const GUEST_COOKIE = "fj_guest";
+
+export async function vote(meetupId: string, formData: FormData) {
+  const token = String(formData.get("t") ?? "") || null;
+  const back = `/meetups/${meetupId}${token ? `?t=${token}` : ""}#poll`;
+  const m = await loadMeetup(meetupId);
+  if (!m) fail("/", "饭局不存在");
+  const user = await getCurrentUser();
+  if (!canSee(m!, user?.id ?? null, token)) fail("/", "需要邀请链接");
+  if (m!.startsAt) fail(back, "时间已经定了");
+
+  let voterKey: string;
+  let name: string;
+  if (user) {
+    voterKey = `u:${user.id}`;
+    name = user.nickname ?? user.email ?? "我";
+  } else {
+    name = String(formData.get("name") ?? "").trim().slice(0, 20);
+    if (!name) fail(back, "填个名字再投票");
+    const jar = await cookies();
+    let g = jar.get(GUEST_COOKIE)?.value;
+    if (!g) {
+      g = randomBytes(12).toString("base64url");
+      jar.set(GUEST_COOKIE, g, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 180 });
+    }
+    voterKey = `g:${g}`;
+  }
+
+  for (const opt of m!.pollOptions) {
+    const value = String(formData.get(`o_${opt.id}`) ?? "NO");
+    if (!["YES", "MAYBE", "NO"].includes(value)) continue;
+    await db.pollVote.upsert({
+      where: { optionId_voterKey: { optionId: opt.id, voterKey } },
+      create: { optionId: opt.id, voterKey, name, userId: user?.id ?? null, value },
+      update: { value, name },
+    });
+  }
+  redirect(back.replace("#poll", `${token ? "&" : "?"}voted=1#poll`));
+}
+
+export async function pickTime(meetupId: string, optionId: string) {
+  const user = await requireUser(`/meetups/${meetupId}`);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id) fail(`/meetups/${meetupId}`, "只有发起人能定时间");
+  const opt = m!.pollOptions.find((o) => o.id === optionId);
+  if (!opt) fail(`/meetups/${meetupId}`, "候选时间不存在");
+  await db.meetup.update({ where: { id: meetupId }, data: { startsAt: opt!.startsAt } });
+  redirect(`/meetups/${meetupId}?picked=1`);
+}
+
+/* ---------------- F4 系统凑局 ---------------- */
+
+export async function requestMatch(formData: FormData) {
+  const user = await requireProfile("/match");
+  const slotMs = Number(formData.get("slot"));
+  const area = String(formData.get("area") ?? "");
+  const slot = upcomingSlots().find((s) => s.getTime() === slotMs);
+  if (!slot) fail("/match", "请选择一个可报名的时段");
+  if (!(AREAS as readonly string[]).includes(area)) fail("/match", "请选择区域");
+  if (await isRestricted(user.id)) fail("/match", "缺席记录较多，暂时不能报名（可以在“我的”里申诉）");
+  await db.matchRequest.upsert({
+    where: { userId_slot: { userId: user.id, slot: slot! } },
+    create: { userId: user.id, slot: slot!, area },
+    update: { area },
+  });
+  await runMatching(slot!);
+  redirect("/match?requested=1");
+}
+
+export async function cancelMatch(requestId: string) {
+  const user = await requireUser("/match");
+  await db.matchRequest.deleteMany({ where: { id: requestId, userId: user.id, meetupId: null } });
+  redirect("/match");
+}
+
+/** 管理用：重新跑一遍所有时段的凑局（之后可以挂到定时任务上）。 */
+export async function rerunMatching() {
+  await requireUser("/match");
+  for (const slot of upcomingSlots()) await runMatching(slot);
+  redirect("/match?rerun=1");
+}
