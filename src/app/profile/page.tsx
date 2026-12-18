@@ -61,14 +61,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         {/* 右栏：头像、邮件通知、保存放在一起 */}
         <div className="flex flex-col gap-6 md:order-2 md:border-l md:border-line md:pl-10">
           <AvatarPicker name={user.nickname ?? ""} initial={user.avatarUrl} large />
-          <label className="flex items-start gap-3">
-            <input type="checkbox" name="emailNotify" defaultChecked={user.emailNotify} className="mt-1 size-4 accent-chili" />
-            <span className="text-[15px]">
-              接收邮件通知
-              <span className="block text-sm text-muted">{user.email ? `有人加入、局要开始时发到 ${user.email}` : "你的账号没有邮箱，收不到邮件。"}</span>
-            </span>
-          </label>
-          <SubmitButton className="btn h-12 w-full text-base">保存</SubmitButton>
+          <div className="mt-auto flex flex-col gap-6 pt-6">
+            <label className="flex items-start gap-3">
+              <input type="checkbox" name="emailNotify" defaultChecked={user.emailNotify} className="mt-1 size-4 accent-chili" />
+              <span className="text-[15px]">
+                接收邮件通知
+                <span className="block text-sm text-muted">{user.email ? `有人加入、局要开始时发到 ${user.email}` : "你的账号没有邮箱，收不到邮件。"}</span>
+              </span>
+            </label>
+            <SubmitButton className="btn h-12 w-full text-base">保存</SubmitButton>
+          </div>
         </div>
       </form>
     </div>

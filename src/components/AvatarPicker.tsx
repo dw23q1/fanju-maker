@@ -32,7 +32,7 @@ export function AvatarPicker({ name, initial, large = false }: { name: string; i
       <div className="flex flex-col items-center text-center">
         <input type="hidden" name="avatarUrl" value={value} />
         <Avatar name={name || "?"} url={value || null} size={104} />
-        <label className="btn-ghost mt-4 cursor-pointer px-4 py-1.5 text-sm">
+        <label className="btn-ghost mt-2.5 cursor-pointer px-4 py-1.5 text-sm">
           {value ? "换一张" : "上传本人照片"}
           {input}
         </label>
