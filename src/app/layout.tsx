@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-12 overflow-y-auto py-8 pl-9 pr-8 lg:flex">
             <div className="px-4">{logo}</div>
             <SideNav labels={labels} />
-            <div className="flex flex-col gap-5 px-4">
+            <div className="flex flex-col gap-5 px-4 pt-28">
               <p className="text-xs leading-[1.9] text-muted">
                 {L.rules}
                 <br />

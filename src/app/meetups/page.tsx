@@ -2,6 +2,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { notifyEnded } from "@/lib/notify";
 import { ActivityCard } from "@/components/ActivityCard";
+import { FeedTabs } from "@/components/FeedTabs";
 import { Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/constants";
@@ -20,8 +21,7 @@ type Tab = "nearby" | "online" | (typeof CATEGORIES)[number]["key"];
 export default async function MeetupsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   // 不登录也能逛广场；加入或发起时才要求登录
-  const user = await getCurrentUser();
-  const lang = await getLang();
+  const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const L = t(lang);
   // 免费版定时任务每天只跑一次，这里顺带补发结束后的提醒，响应发出后再执行
   after(() => notifyEnded().catch(console.error));
@@ -29,12 +29,14 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
   const now = new Date();
   const q = (params.q ?? "").trim().slice(0, 40);
   const tab: Tab = (["nearby", "online", ...CATEGORIES.map((c) => c.key)] as string[]).includes(params.tab ?? "") ? (params.tab as Tab) : "nearby";
-  const avoid = user ? await getAvoidSet(user.id) : new Set<string>();
   const myCuisines = user ? parseList(user.cuisines) : [];
   const myAreas = user ? parseList(user.areas) : [];
   const hardFilter = process.env.MATCH_HARD_FILTER === "true";
 
-  const open = await db.meetup.findMany({
+  // 两个查询并行，少一次往返
+  const [avoid, open] = await Promise.all([
+    user ? getAvoidSet(user.id) : Promise.resolve(new Set<string>()),
+    db.meetup.findMany({
     where: {
       cancelled: false,
       isPublic: true,
@@ -59,7 +61,8 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     include: { host: true, members: { where: { cancelledAt: null }, orderBy: { joinedAt: "asc" }, select: { userId: true, user: { select: { nickname: true, avatarUrl: true } } } } },
     orderBy: { startsAt: "asc" },
     take: 200,
-  });
+    }),
+  ]);
 
   const score = (m: (typeof open)[number]) =>
     (myAreas.includes(m.area) ? 3 : 0) +
@@ -107,50 +110,33 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
         </p>
       )}
 
-      <nav aria-label={L.categories} className="-mx-5 mb-6 flex gap-1 overflow-x-auto px-5 text-[15px] lg:mx-0 lg:flex-wrap lg:px-0">
-        {tabs.map((it) => (
-          <Link
-            key={it.key}
-            href={tabHref(it.key)}
-            aria-current={tab === it.key ? "page" : undefined}
-            className={`shrink-0 rounded-full px-[18px] py-2 ${tab === it.key ? "bg-sesame font-bold text-ink" : "text-muted hover:text-ink"}`}
-          >
-            {it.label}
-          </Link>
-        ))}
-      </nav>
-
-      {q && (
-        <p className="mb-5 flex items-baseline gap-3 text-sm">
-          <span className="font-bold">{L.results(q)}</span>
-          <Link href={tabHref(tab, false)} className="text-muted underline underline-offset-4">{L.clearSearch}</Link>
-        </p>
-      )}
-
-      {feed.length ? (
-        <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
-          {feed.map((m) => (
-            <ActivityCard key={m.id} lang={lang} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
-          ))}
-        </div>
-      ) : demos.length ? (
-        <>
-          <p className="mb-5 text-sm text-muted">
-            {L.demoNote}{" "}
-            <Link href="/meetups/new" className="font-bold text-chili underline underline-offset-4">{L.emptyCta}</Link>
+      <FeedTabs tabs={tabs.map((it) => ({ ...it, href: tabHref(it.key) }))} active={tab} label={L.categories}>
+        {q && (
+          <p className="mb-5 flex items-baseline gap-3 text-sm">
+            <span className="font-bold">{L.results(q)}</span>
+            <Link href={tabHref(tab, false)} className="text-muted underline underline-offset-4">{L.clearSearch}</Link>
           </p>
+        )}
+
+        {feed.length ? (
+          <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
+            {feed.map((m) => (
+              <ActivityCard key={m.id} lang={lang} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
+            ))}
+          </div>
+        ) : demos.length ? (
           <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
             {demos.map((m) => (
               <ActivityCard key={m.id} lang={lang} m={m} demo />
             ))}
           </div>
-        </>
-      ) : (
-        <p className="rounded-2xl border border-dashed border-line px-4 py-12 text-center text-sm text-muted">
-          {L.empty}{" "}
-          <Link href="/meetups/new" className="font-bold text-chili underline underline-offset-4">{L.emptyCta}</Link>
-        </p>
-      )}
+        ) : (
+          <p className="rounded-2xl border border-dashed border-line px-4 py-12 text-center text-sm text-muted">
+            {L.empty}{" "}
+            <Link href="/meetups/new" className="font-bold text-chili underline underline-offset-4">{L.emptyCta}</Link>
+          </p>
+        )}
+      </FeedTabs>
     </div>
   );
 }
