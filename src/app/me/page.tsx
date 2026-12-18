@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { appealAbsence, logout } from "@/app/actions";
 import { Avatar, Empty, Notice, Section } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { isAdmin, requireUser } from "@/lib/auth";
 import { ABSENCE_LIMIT, RATING_LABEL, type RatingValue } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { parseList } from "@/lib/json";
@@ -123,6 +123,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         )}
       </Section>
 
+      {isAdmin(user) && (
+        <Link href="/admin" className="btn-ghost mt-8 w-full">管理后台</Link>
+      )}
       <form action={logout} className="mt-10 text-center">
         <button className="btn-link">退出登录</button>
       </form>

@@ -27,6 +27,7 @@ import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
+import { notifyIfFormed, notifyInvited, notifyTimePicked } from "@/lib/notify";
 
 const fail = (path: string, msg: string): never => {
   const sep = path.includes("?") ? "&" : "?";
@@ -85,8 +86,8 @@ export async function saveProfile(formData: FormData) {
     .filter(Boolean)
     .slice(0, 6);
   const ageRange = text("ageRange", 10);
-  const avatarUrl = text("avatarUrl", 500);
-  if (avatarUrl && !/^https:\/\//.test(avatarUrl)) fail("/profile", "头像链接需要以 https:// 开头");
+  const avatarRaw = String(formData.get("avatarUrl") ?? "");
+  const avatarUrl = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarRaw) && avatarRaw.length < 300_000 ? avatarRaw : avatarRaw ? undefined : null;
   let budgetMin = num("budgetMin");
   let budgetMax = num("budgetMax");
   if (budgetMin && budgetMax && budgetMin > budgetMax) [budgetMin, budgetMax] = [budgetMax, budgetMin];
@@ -114,6 +115,7 @@ export async function saveProfile(formData: FormData) {
       maxDistanceKm: num("maxDistanceKm"),
       budgetMin,
       budgetMax,
+      emailNotify: formData.get("emailNotify") === "on",
     },
   });
   const next = safeNext(formData.get("next"));
@@ -179,6 +181,7 @@ export async function createMeetup(formData: FormData) {
       pollOptions: { create: options.map((d) => ({ startsAt: d })) },
     },
   });
+  await notifyInvited(meetup.id, invitees);
   redirect(`/meetups/${meetup.id}?created=1`);
 }
 
@@ -208,6 +211,7 @@ export async function joinMeetup(meetupId: string, token: string | null) {
     create: { meetupId, userId: user.id },
     update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date() },
   });
+  await notifyIfFormed(meetupId);
   revalidatePath(`/meetups/${meetupId}`);
   redirect(back);
 }
@@ -386,6 +390,7 @@ export async function pickTime(meetupId: string, optionId: string) {
   const opt = m!.pollOptions.find((o) => o.id === optionId);
   if (!opt) fail(`/meetups/${meetupId}`, "候选时间不存在");
   await db.meetup.update({ where: { id: meetupId }, data: { startsAt: opt!.startsAt } });
+  await notifyTimePicked(meetupId);
   redirect(`/meetups/${meetupId}?picked=1`);
 }
 

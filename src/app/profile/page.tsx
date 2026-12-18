@@ -1,6 +1,7 @@
 import { saveProfile } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
-import { Avatar, Notice } from "@/components/ui";
+import { AvatarPicker } from "@/components/AvatarPicker";
+import { Notice } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { AGE_RANGES, AREAS, CUISINES, TAG_SUGGESTIONS } from "@/lib/constants";
 import { parseList } from "@/lib/json";
@@ -22,13 +23,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <input type="hidden" name="next" value={next} />
         <fieldset className="card space-y-4">
           <legend className="px-1 text-sm font-bold text-chili">基本资料（必填）</legend>
-          <div className="flex items-center gap-3">
-            <Avatar name={user.nickname || "?"} url={user.avatarUrl} size={56} />
-            <div className="flex-1">
-              <label className="label" htmlFor="avatarUrl">头像链接（选填，不填用默认头像）</label>
-              <input id="avatarUrl" name="avatarUrl" defaultValue={user.avatarUrl ?? ""} placeholder="https://…" className="field" />
-            </div>
-          </div>
+          <AvatarPicker name={user.nickname ?? ""} initial={user.avatarUrl} />
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="nickname">昵称</label>
@@ -110,6 +105,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </div>
           </div>
           <p className="text-xs text-muted">现阶段这些偏好只用来给饭局排序，不会把你挡在饭局外面。</p>
+        </fieldset>
+
+        <fieldset className="card">
+          <legend className="px-1 text-sm font-bold text-chili">通知</legend>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" name="emailNotify" defaultChecked={user.emailNotify} className="mt-1 size-4 accent-chili" />
+            <span>
+              <span className="font-semibold">接收邮件通知</span>
+              <span className="block text-sm text-muted">成局、定时间、饭友邀请、饭后提醒。{user.email ? `发到 ${user.email}` : "你的账号没有邮箱，收不到邮件。"}</span>
+            </span>
+          </label>
         </fieldset>
 
         <SubmitButton className="btn w-full py-3">保存</SubmitButton>
