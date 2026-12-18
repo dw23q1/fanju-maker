@@ -17,17 +17,18 @@ import {
   requireProfile,
   requireUser,
 } from "@/lib/auth";
-import { AGE_RANGES, AREAS, CUISINES, GROUP_MAX, GROUP_MIN, THEMES } from "@/lib/constants";
+import { AGE_RANGES, AREAS, CATEGORIES, CUISINES, GROUP_MAX, GROUP_MIN, ONLINE_AREA, THEMES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
 import { active, canSee, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
-import { isProfileComplete } from "@/lib/profile";
+import { afterLogin, hasOwnPhoto, isProfileComplete } from "@/lib/profile";
 import { hasStarted } from "@/lib/rules";
 import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { notifyIfFormed, notifyInvited, notifyTimePicked } from "@/lib/notify";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
 const fail = (path: string, msg: string): never => {
   const sep = path.includes("?") ? "&" : "?";
@@ -39,6 +40,13 @@ const safeNext = (v: FormDataEntryValue | null) => {
   return s.startsWith("/") && !s.startsWith("//") ? s : "/meetups";
 };
 
+/** 切换界面语言（中文 / EN），一年有效。 */
+export async function setLang(formData: FormData) {
+  const lang = parseLang(String(formData.get("lang") ?? ""));
+  (await cookies()).set(LANG_COOKIE, lang, { path: "/", sameSite: "lax", maxAge: 365 * 86400 });
+  redirect(safeNext(formData.get("back")));
+}
+
 /* ---------------- 登录 ---------------- */
 
 export async function devLogin(formData: FormData) {
@@ -47,7 +55,7 @@ export async function devLogin(formData: FormData) {
   if (!z.email().safeParse(email).success) fail("/login", "邮箱格式不对");
   const user = await findOrCreateUser({ email });
   await createSession(user.id);
-  redirect(safeNext(formData.get("next")));
+  redirect(afterLogin(user, safeNext(formData.get("next"))));
 }
 
 export async function emailLogin(formData: FormData) {
@@ -77,16 +85,9 @@ export async function logout() {
 
 /* ---------------- F1–F3 资料与偏好 ---------------- */
 
-const pick = <T extends readonly string[]>(values: string[], allowed: T) =>
-  values.filter((v) => (allowed as readonly string[]).includes(v));
-
 export async function saveProfile(formData: FormData) {
   const user = await requireUser("/profile");
   const text = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
-  const num = (k: string) => {
-    const n = Number(formData.get(k));
-    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
-  };
   const tags = String(formData.get("tags") ?? "")
     .split(/[,，、\s]+/)
     .map((t) => t.trim())
@@ -95,10 +96,6 @@ export async function saveProfile(formData: FormData) {
   const ageRange = text("ageRange", 10);
   const avatarRaw = String(formData.get("avatarUrl") ?? "");
   const avatarUrl = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarRaw) && avatarRaw.length < 300_000 ? avatarRaw : avatarRaw ? undefined : null;
-  let budgetMin = num("budgetMin");
-  let budgetMax = num("budgetMax");
-  if (budgetMin && budgetMax && budgetMin > budgetMax) [budgetMin, budgetMax] = [budgetMax, budgetMin];
-
   const updated = await db.user.update({
     where: { id: user.id },
     data: {
@@ -109,23 +106,12 @@ export async function saveProfile(formData: FormData) {
       tags: toList(tags),
       school: text("school", 40),
       major: text("major", 40),
-      cuisines: toList(pick(formData.getAll("cuisines").map(String), CUISINES)),
-      dietary: text("dietary", 60),
-      favRestaurants: toList(
-        String(formData.get("favRestaurants") ?? "")
-          .split(/\n/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 10),
-      ),
-      areas: toList(pick(formData.getAll("areas").map(String), AREAS)),
-      maxDistanceKm: num("maxDistanceKm"),
-      budgetMin,
-      budgetMax,
+      // 菜系、区域、预算等偏好已从资料页去掉，保留数据库里原有的值不动
       emailNotify: formData.get("emailNotify") === "on",
     },
   });
   const next = safeNext(formData.get("next"));
+  if (!hasOwnPhoto(updated.avatarUrl)) fail(`/profile?next=${encodeURIComponent(next)}`, "请上传一张有你本人的真人照片");
   if (!isProfileComplete(updated)) fail(`/profile?next=${encodeURIComponent(next)}`, "资料还没填完：昵称、年龄段、一句话介绍和至少 3 个兴趣标签都是必填");
   redirect(`${next}${next.includes("?") ? "&" : "?"}saved=1`);
 }
@@ -140,11 +126,14 @@ export async function createMeetup(formData: FormData) {
     return Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   };
   const title = s("title", 40);
+  const isOnline = s("isOnline", 2) === "1";
   const restaurant = s("restaurant", 60);
-  const address = s("address", 120);
-  const area = s("area", 40);
-  if (!title || !restaurant || !address) fail("/meetups/new", "标题、餐厅和地址都要填");
-  if (!(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
+  const address = isOnline ? ONLINE_AREA : s("address", 120);
+  const area = isOnline ? ONLINE_AREA : s("area", 40);
+  const categoryRaw = s("category", 20);
+  const category = CATEGORIES.some((c) => c.key === categoryRaw) ? categoryRaw : "OTHER";
+  if (!title || !restaurant || !address) fail("/meetups/new", isOnline ? "标题和平台都要填" : "标题、地点和地址都要填");
+  if (!isOnline && !(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
   const theme = s("theme", 20);
   const cuisine = s("cuisine", 20);
   const maxSize = Math.min(GROUP_MAX, Math.max(GROUP_MIN, n("maxSize") ?? GROUP_MAX));
@@ -172,8 +161,10 @@ export async function createMeetup(formData: FormData) {
     data: {
       hostId: user.id,
       title,
+      category,
+      isOnline,
       theme: (THEMES as readonly string[]).includes(theme) ? theme : null,
-      cuisine: (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
+      cuisine: category === "FOOD" && (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
       restaurant,
       address,
       area,

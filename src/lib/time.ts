@@ -71,3 +71,14 @@ export function upcomingSlots(now = new Date(), timeZone = TIME_ZONE): Date[] {
   }
   return slots;
 }
+
+const cardFmt = {
+  zh: new Intl.DateTimeFormat("zh-CN", { timeZone: TIME_ZONE, month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }),
+  en: new Intl.DateTimeFormat("en-AU", { timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }),
+};
+/** 卡片封面上的时间，按界面语言显示。 */
+export function formatCardTime(d: Date, lang: "zh" | "en") {
+  if (lang === "en") return cardFmt.en.format(d);
+  const p = Object.fromEntries(cardFmt.zh.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.month}/${p.day} ${p.weekday} ${p.hour}:${p.minute}`;
+}

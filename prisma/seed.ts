@@ -34,7 +34,7 @@ async function main() {
       { name: "示例日料", address: "请替换为真实地址", area: "Kensington / UNSW", cuisine: "日料", budgetMin: 25, budgetMax: 45 },
     ],
   });
-  const u = [];
+  const u: Awaited<ReturnType<typeof db.user.create>>[] = [];
   for (const [i, p] of people.entries()) {
     u.push(
       await db.user.create({
@@ -101,6 +101,25 @@ async function main() {
   const slot = upcomingSlots()[0];
   if (slot) {
     for (const x of [u[2], u[5], u[6]]) await db.matchRequest.create({ data: { userId: x.id, slot, area: "CBD" } });
+  }
+  // 6. 不只是吃饭：学习、运动、线上、英文帖（英文帖只出现在英文界面）
+  const more: { host: number; title: string; category: string; place: string; area: string; hours: number; max: number; joined: number[]; online?: boolean; note?: string }[] = [
+    { host: 2, title: "期末周图书馆互相监督，学到闭馆", category: "STUDY", place: "Fisher Library", area: "Camperdown / USYD", hours: 40, max: 5, joined: [6] },
+    { host: 3, title: "Bondi 走到 Coogee，走完一起吃早午餐", category: "SPORTS", place: "Bondi Beach", area: "CBD", hours: 60, max: 6, joined: [5, 7] },
+    { host: 4, title: "第一次玩剧本杀，有没有老玩家带一带", category: "GAMES", place: "示例剧本杀店", area: "Haymarket / Chinatown", hours: 80, max: 6, joined: [] },
+    { host: 6, title: "一起去 Art Gallery 看新展，看完喝咖啡", category: "SHOWS", place: "Art Gallery NSW", area: "CBD", hours: 100, max: 4, joined: [2] },
+    { host: 7, title: "四大实习经验分享会，学长学姐来答疑", category: "TALK", place: "Zoom", area: "线上", hours: 30, max: 6, joined: [1, 3, 4], online: true },
+    { host: 5, title: "Weekly badminton, looking for regulars", category: "SPORTS", place: "Olympic Park", area: "Parramatta", hours: 54, max: 6, joined: [7] },
+    { host: 2, title: "Board game night, beginners welcome", category: "GAMES", place: "Board game cafe", area: "CBD", hours: 76, max: 6, joined: [] },
+  ];
+  for (const m of more) {
+    await db.meetup.create({
+      data: {
+        hostId: u[m.host].id, title: m.title, category: m.category, isOnline: Boolean(m.online), restaurant: m.place,
+        address: m.online ? "线上" : "示例地址", area: m.area, startsAt: at(m.hours), maxSize: m.max, note: m.note,
+        members: { create: [m.host, ...m.joined].map((i, k) => ({ userId: u[i].id, confirmedAt: k === 0 ? new Date() : null })) },
+      },
+    });
   }
   console.log("演示数据已写入。开发登录输入 test1@example.com 以“小林”身份体验。");
 }

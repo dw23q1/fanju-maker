@@ -8,9 +8,18 @@ type ProfileFields = {
   tags: string;
 };
 
-/** 报名前必填：昵称、年龄段、一句话介绍、3 个兴趣标签（头像可用默认头像）。 */
+/** 自己上传的照片（不算 Google 等第三方带过来的头像）。 */
+export const hasOwnPhoto = (avatarUrl?: string | null) => Boolean(avatarUrl?.startsWith("data:image/"));
+
+/** 报名或发起前必填：本人真人头像、昵称、年龄段、一句话介绍、3 个兴趣标签。 */
 export function isProfileComplete(u: ProfileFields): boolean {
-  return Boolean(u.nickname?.trim() && u.ageRange && u.bio?.trim() && parseList(u.tags).length >= 3);
+  return Boolean(hasOwnPhoto(u.avatarUrl) && u.nickname?.trim() && u.ageRange && u.bio?.trim() && parseList(u.tags).length >= 3);
+}
+
+/** 登录后去哪：第一次使用（资料没填完）先去填资料，填完再回到原来要去的页面。 */
+export function afterLogin(u: ProfileFields, next: string): string {
+  const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/meetups";
+  return isProfileComplete(u) ? safe : `/profile?need=1&next=${encodeURIComponent(safe)}`;
 }
 
 /** 没有上传头像时，用昵称首字生成一个彩色头像。 */

@@ -76,6 +76,8 @@ model Meetup {
 
   mode         String   @default("USER") // USER 用户发起 | SYSTEM 系统凑局
   title        String
+  category     String   @default("FOOD") // 活动分类，见 src/lib/constants.ts CATEGORIES
+  isOnline     Boolean  @default(false) // 线上活动：restaurant 存平台名，area/address 为“线上”
   theme        String? // F12 主题标签
   cuisine      String?
   restaurant   String

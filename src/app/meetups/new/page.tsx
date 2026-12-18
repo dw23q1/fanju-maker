@@ -1,7 +1,7 @@
 import { NewMeetupForm } from "@/components/NewMeetupForm";
 import { Notice } from "@/components/ui";
 import { requireProfile } from "@/lib/auth";
-import { AREAS, CUISINES, THEMES } from "@/lib/constants";
+import { AREAS, CATEGORIES, CUISINES, THEMES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { parseList } from "@/lib/json";
 import { getFriendIds } from "@/lib/social";
@@ -25,10 +25,12 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
   ];
   return (
     <div>
-      <h1 className="h-display mb-1 text-3xl font-bold">{preselected.length || again ? "再约一次" : "发起饭局"}</h1>
-      <p className="mb-5 text-sm text-muted">你自己订位，大家 AA。饭局只能约在餐厅。</p>
+      <h1 className="mb-1 text-3xl font-black">{preselected.length || again ? "再约一次" : "发起一个局"}</h1>
+      <p className="mb-5 text-sm text-muted">吃饭、学习、运动、出去玩都可以，只要不违法。线下只能约在公共场所。</p>
       <Notice params={params} />
       <NewMeetupForm
+        categories={CATEGORIES}
+        defaultCategory={again?.category}
         areas={AREAS}
         cuisines={CUISINES}
         themes={THEMES}

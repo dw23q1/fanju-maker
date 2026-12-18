@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { db } from "./db";
 import { isProfileComplete } from "./profile";
 
@@ -31,7 +32,8 @@ export async function destroySession() {
   jar.delete(COOKIE);
 }
 
-export async function getCurrentUser() {
+// 同一次请求里布局和页面都要用，cache 让它只查一次数据库
+export const getCurrentUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const session = await db.session.findUnique({
@@ -40,7 +42,7 @@ export async function getCurrentUser() {
   });
   if (!session || session.expiresAt < new Date()) return null;
   return session.user;
-}
+});
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
