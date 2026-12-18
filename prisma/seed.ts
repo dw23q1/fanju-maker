@@ -1,10 +1,10 @@
 // 本地演示数据：npm run db:seed。用开发登录输入 test1@example.com 就能以“小林”的身份体验。
 import "dotenv/config";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { upcomingSlots } from "../src/lib/time";
 
-const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./dev.db" }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const j = (x: string[]) => JSON.stringify(x);
 const H = 3600000;
 
@@ -23,8 +23,17 @@ async function main() {
   await db.$transaction([
     db.pollVote.deleteMany(), db.pollOption.deleteMany(), db.report.deleteMany(), db.block.deleteMany(),
     db.rating.deleteMany(), db.matchRequest.deleteMany(), db.meetupMessage.deleteMany(), db.meetupInvite.deleteMany(),
-    db.meetupMember.deleteMany(), db.meetup.deleteMany(), db.session.deleteMany(), db.user.deleteMany(),
+    db.meetupMember.deleteMany(), db.meetup.deleteMany(), db.session.deleteMany(), db.user.deleteMany(), db.restaurant.deleteMany(),
   ]);
+  // 占位餐厅，上线前在管理后台换成真实餐厅
+  await db.restaurant.createMany({
+    data: [
+      { name: "示例川菜馆", address: "请替换为真实地址", area: "CBD", cuisine: "川菜", budgetMin: 25, budgetMax: 40 },
+      { name: "示例火锅店", address: "请替换为真实地址", area: "Haymarket / Chinatown", cuisine: "火锅", budgetMin: 35, budgetMax: 55 },
+      { name: "示例粤式茶餐厅", address: "请替换为真实地址", area: "Ultimo / UTS", cuisine: "粤菜", budgetMin: 20, budgetMax: 35 },
+      { name: "示例日料", address: "请替换为真实地址", area: "Kensington / UNSW", cuisine: "日料", budgetMin: 25, budgetMax: 45 },
+    ],
+  });
   const u = [];
   for (const [i, p] of people.entries()) {
     u.push(

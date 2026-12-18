@@ -100,3 +100,15 @@ export function appUrl() {
 }
 
 export const devLoginEnabled = () => process.env.ENABLE_DEV_LOGIN === "true";
+
+/** 管理员：邮箱在 ADMIN_EMAILS（逗号分隔）里。 */
+export function isAdmin(user: { email: string | null } | null) {
+  const list = (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return Boolean(user?.email && list.includes(user.email.toLowerCase()));
+}
+
+export async function requireAdmin() {
+  const user = await requireUser("/admin");
+  if (!isAdmin(user)) redirect("/meetups?error=" + encodeURIComponent("没有管理权限"));
+  return user;
+}

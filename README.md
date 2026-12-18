@@ -6,6 +6,12 @@
 
 ## 本地运行
 
+需要本地 PostgreSQL（16 或以上）。没装的话可以用 Docker：
+
+```bash
+docker run -d --name fanju-pg -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=fanju -p 5432:5432 postgres:16
+```
+
 ```bash
 npm install          # 会自动 prisma generate
 cp .env.example .env
@@ -13,6 +19,8 @@ npx prisma migrate dev
 npm run db:seed      # 写入 8 个演示用户和几场饭局
 npm run dev
 ```
+
+没配置 `RESEND_API_KEY` 时，登录链接和通知邮件都打印在终端里。`.env` 里把 `ADMIN_EMAILS` 设为 `test1@example.com` 就能用小林进入 `/admin`。
 
 打开 http://localhost:3000 ，在登录页底部的“开发模式”输入 `test1@example.com`，就能以“小林”的身份体验：有饭友邀请、可报名的已成局饭局、已结束可选“想再见”的饭局，系统凑局时段里已经有 3 人在等。
 
@@ -25,7 +33,7 @@ npm run build
 
 | 编号 | 功能 | 实现位置 |
 | --- | --- | --- |
-| F1 | Google / Apple / 邮箱链接登录，不用手机号；资料必填才能报名 | `/login`、`/profile`、`src/app/api/auth/*` |
+| F1 | Google / Apple / 邮箱链接登录，不用手机号；资料必填才能报名；头像上传 | `/login`、`/profile`、`src/app/api/auth/*` |
 | F2 | 菜系多选、忌口、收藏餐厅 | `/profile` |
 | F3 | 区域 + 人均预算；冷启动期只排序不硬过滤（`MATCH_HARD_FILTER`） | `/meetups` 排序、`src/lib/matching.ts` |
 | F4 | 用户发起（默认）+ 报名固定时段系统凑局，4–6 人 | `/meetups/new`、`/match` |
@@ -42,14 +50,35 @@ npm run build
 
 信任与安全：成局前只显示人数、年龄段和口味；饭局只能在餐厅；卡片上可举报 / 拉黑；默认 AA。
 
-## 上线前要做的事
+## 上线（Vercel + Neon）
 
-- 关闭 `ENABLE_DEV_LOGIN`，配置 Google（和可选的 Apple）OAuth、`RESEND_API_KEY`。
-- 数据库换成 Postgres：`prisma/schema.prisma` 的 provider 改为 `postgresql`，`src/lib/db.ts` 换成 `@prisma/adapter-pg`。
-- `src/lib/restaurants.ts` 里系统凑局用的餐厅是占位示例，要换成真实餐厅。
-- 目前没有邮件或推送通知：成局、定时间、饭后选择都只在站内显示。
-- 举报和申诉只入库，还没有管理后台，需要先直接查数据库人工处理。
-- 头像只支持填图片链接，还没做上传。
-- “最大距离”没有做：MVP 用区域代替定位。
+1. **数据库**：在 [Neon](https://neon.tech) 新建一个项目，区域选 Sydney（`aws-ap-southeast-2`），复制连接串。
+2. **部署**：在 Vercel 导入这个 GitHub 仓库，Build Command 改成 `npm run build:deploy`（会先执行数据库迁移），然后填环境变量：
+   - `DATABASE_URL`：Neon 的连接串
+   - `APP_URL`：站点地址，例如 `https://xxx.vercel.app`
+   - `ENABLE_DEV_LOGIN=false`
+   - `ADMIN_EMAILS`：你自己的邮箱
+   - `CRON_SECRET`：随便一串长随机字符
+   - `MATCH_HARD_FILTER=false`（用户多了再改成 true）
+3. **邮件**：在 [Resend](https://resend.com) 验证一个你拥有的域名，填 `RESEND_API_KEY` 和 `EMAIL_FROM`（例如 `搭子饭局 <noreply@你的域名>`）。没有域名时只能发给自己的邮箱，可以先只用 Google 登录。
+4. **Google 登录**：在 Google Cloud Console 建 OAuth 客户端（Web 应用），回调地址填 `${APP_URL}/api/auth/google/callback`，把 ID 和密钥填进 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。Apple 登录需要付费的 Apple Developer 账号，可以晚点再加。
+5. **餐厅**：用管理员账号登录，在 `/admin` 停用示例餐厅，添加真实餐厅（系统凑局会从这里选）。
+6. **定时任务**：`vercel.json` 已配置每天 01:00 UTC（悉尼中午前后）调用 `/api/cron`：补发饭后提醒、重跑凑局、清理过期登录。Vercel 免费版定时任务每天最多一次；另外每次有人打开饭局广场也会顺带补发饭后提醒。
+
+## 通知
+
+只发邮件，不做站内私聊。会发邮件的时刻：成局（请确认出席）、发起人定了时间、饭友邀请你、饭局结束后提醒选“想再见”。用户可以在资料页关闭。
+
+## 管理后台（/admin）
+
+- PRD 里的核心指标：本周 / 累计互相想再见对数、成局率、到场率、饭后选择完成率、30 天复约率
+- 处理举报和缺席申诉：判“成立”或“撤销”，撤销后不计缺席
+- 维护系统凑局用的餐厅
+
+## 还没做
+
+- “最大距离”：MVP 用区域代替定位
+- 骚扰举报成立后的封号：目前只自动拉黑双方，需要人工处理
+- Apple 登录还没在真实环境验证过（需要 Apple Developer 账号）
 
 约时间投票只参考了 Rallly 的交互，没有使用它的代码（Rallly 是 AGPLv3）。

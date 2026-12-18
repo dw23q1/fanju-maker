@@ -5,6 +5,7 @@ import { planMatches, pickArea, pickCuisine, type Candidate } from "./matching";
 import { pickRestaurant } from "./restaurants";
 import { getAvoidSet } from "./social";
 import { formatTime } from "./time";
+import { notifyIfFormed } from "./notify";
 
 /** 对某个固定时段跑一次系统凑局。报名或取消时都会触发。 */
 export async function runMatching(slot: Date) {
@@ -41,7 +42,9 @@ export async function runMatching(slot: Date) {
     },
   );
 
+  const touched = new Set<string>();
   for (const f of plan.fills) {
+    touched.add(f.meetupId);
     await db.$transaction([
       db.meetupMember.upsert({
         where: { meetupId_userId: { meetupId: f.meetupId, userId: f.userId } },
@@ -52,23 +55,24 @@ export async function runMatching(slot: Date) {
     ]);
   }
 
+  const restaurants = plan.newGroups.length ? await db.restaurant.findMany({ where: { active: true } }) : [];
   for (const group of plan.newGroups) {
     const area = pickArea(group);
     const cuisine = pickCuisine(group);
-    const r = pickRestaurant(area, cuisine);
+    const r = pickRestaurant(restaurants, area, cuisine);
     const budgets = group.flatMap((g) => [g.budgetMin, g.budgetMax]).filter((x): x is number => x != null);
-    await db.$transaction(async (tx) => {
+    const created = await db.$transaction(async (tx) => {
       const meetup = await tx.meetup.create({
         data: {
           hostId: group[0].userId,
           mode: "SYSTEM",
           title: `${formatTime(slot)} ${cuisine ?? "约饭"}局`,
-          cuisine: cuisine ?? r.cuisine,
+          cuisine: cuisine ?? (r.cuisine === "不限" ? null : r.cuisine),
           restaurant: r.name,
           address: r.address,
           area: r.area,
-          budgetMin: budgets.length ? Math.min(...budgets) : r.budget[0],
-          budgetMax: budgets.length ? Math.max(...budgets) : r.budget[1],
+          budgetMin: budgets.length ? Math.min(...budgets) : r.budgetMin,
+          budgetMax: budgets.length ? Math.max(...budgets) : r.budgetMax,
           startsAt: slot,
           isPublic: false,
           note: "系统按大家的口味、区域和预算凑的局。",
@@ -78,7 +82,10 @@ export async function runMatching(slot: Date) {
         await tx.meetupMember.create({ data: { meetupId: meetup.id, userId: g.userId } });
         await tx.matchRequest.update({ where: { id: g.requestId }, data: { meetupId: meetup.id } });
       }
+      return meetup;
     });
+    touched.add(created.id);
   }
+  for (const id of touched) await notifyIfFormed(id);
   return plan;
 }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { notifyEnded } from "@/lib/notify";
 import { MeetupListItem, type ListItem } from "@/components/MeetupListItem";
 import { Empty, Notice, Section } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -14,6 +16,8 @@ const include = { members: { where: { cancelledAt: null }, include: { user: true
 export default async function MeetupsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const user = await requireUser("/meetups");
+  // 免费版定时任务每天只跑一次，这里顺带补发饭后提醒，响应发出后再执行
+  after(() => notifyEnded().catch(console.error));
   const now = new Date();
   const avoid = await getAvoidSet(user.id);
   const myCuisines = parseList(user.cuisines);
