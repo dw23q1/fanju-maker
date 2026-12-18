@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { after } from "next/server";
-import { notifyEnded } from "@/lib/notify";
+import { notifyDeparted, notifyEnded } from "@/lib/notify";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FeedTabs } from "@/components/FeedTabs";
 import { Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
-import { CATEGORIES } from "@/lib/constants";
+import { AUTO_DEPART_HOURS, CATEGORIES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { demoCards } from "@/lib/demo";
 import { getLang } from "@/lib/i18n";
@@ -24,7 +24,7 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
   const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const L = t(lang);
   // 免费版定时任务每天只跑一次，这里顺带补发结束后的提醒，响应发出后再执行
-  after(() => notifyEnded().catch(console.error));
+  after(() => notifyDeparted().then(notifyEnded).catch(console.error));
 
   const now = new Date();
   const q = (params.q ?? "").trim().slice(0, 40);
@@ -41,7 +41,9 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
       cancelled: false,
       isPublic: true,
       ...(user ? { members: { none: { userId: user.id, cancelledAt: null } } } : {}),
-      OR: [{ startsAt: null }, { startsAt: { gt: now } }],
+      // 发车后不再出现在广场：手动发车过的、或离开始不到 2 小时的都不显示
+      departedAt: null,
+      OR: [{ startsAt: null }, { startsAt: { gt: new Date(now.getTime() + AUTO_DEPART_HOURS * 3600000) } }],
       ...(tab === "nearby" ? { isOnline: false } : tab === "online" ? { isOnline: true } : { category: tab }),
       ...(q
         ? {
@@ -72,7 +74,7 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
   // 没登录的访客看不到真人照片，只看到昵称首字头像
   const feed = open
     .filter((m) => visibleIn(lang, m))
-    .filter((m) => m.members.length < m.maxSize)
+    .filter((m) => m.maxSize == null || m.members.length < m.maxSize)
     .filter((m) => !m.members.some((x) => avoid.has(x.userId)))
     .filter((m) => !hardFilter || tab !== "nearby" || myAreas.length === 0 || myAreas.includes(m.area))
     .sort((a, b) => (tab === "nearby" ? score(b) - score(a) : 0) || (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity));

@@ -37,11 +37,12 @@ export function canSee(m: LoadedMeetup, userId: string | null, token?: string | 
   return m.hostId === userId || m.members.some((x) => x.userId === userId) || m.invites.some((i) => i.userId === userId);
 }
 
-/** 成员卡片：成局后、本人确认出席才显示；饭局结束后成员都能看到（要选想不想再见）。 */
+/** 成员完整资料卡：发车后成员互相可见（结束后也要选想不想再见）。 */
 export function canSeeCards(m: LoadedMeetup, userId: string | null, now = new Date()) {
-  const me = membershipOf(m, userId);
-  if (!me) return false;
+  if (!membershipOf(m, userId)) return false;
   const phase = phaseOf(m, now);
-  if (phase === "ENDED") return true;
-  return phase === "FORMED" && Boolean(me.confirmedAt);
+  return phase === "FORMED" || phase === "ENDED";
 }
+
+/** 还有没有空位：人数上限可不填。 */
+export const hasRoom = (m: { maxSize: number | null }, count: number) => m.maxSize == null || count < m.maxSize;

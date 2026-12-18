@@ -28,7 +28,6 @@ export function MemberCard({ m, meetupId, isMe, canReportNoShow }: { m: CardMemb
           </p>
           <p className="text-xs text-muted">
             {[m.ageRange, m.school, m.major].filter(Boolean).join(" · ")}
-            {m.confirmed ? " · 已确认出席" : " · 未确认"}
           </p>
           {m.bio && <p className="mt-1.5 text-sm">{m.bio}</p>}
           <div className="mt-2 flex flex-wrap gap-1">

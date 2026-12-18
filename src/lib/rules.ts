@@ -1,24 +1,27 @@
 // 纯函数规则：不碰数据库，方便单元测试。
-import { FREE_CANCEL_HOURS, MEAL_DURATION_HOURS } from "./constants";
+import { AUTO_DEPART_HOURS, MEAL_DURATION_HOURS, MIN_TO_DEPART } from "./constants";
 
 export type Phase =
   | "CANCELLED"
   | "PLANNING" // 时间还在投票
-  | "OPEN" // 还没凑够人
-  | "FORMED" // 已成局，等开饭
-  | "ENDED" // 已吃完，可以选“想不想再见”
-  | "FAILED"; // 到点也没凑够人
+  | "OPEN" // 招募中，还没发车
+  | "FORMED" // 已发车：不再出现在广场，别人不能再加入
+  | "ENDED" // 已结束，可以选“想不想再见”
+  | "FAILED"; // 到了发车时间只有发起人一个人
 
-export function meetupPhase(
-  m: { cancelled: boolean; startsAt: Date | null; minSize: number },
-  activeCount: number,
-  now = new Date(),
-): Phase {
+type PhaseInput = { cancelled: boolean; startsAt: Date | null; departedAt?: Date | null };
+
+/** 发车时间：发起人手动发车的时间，否则是开始前 AUTO_DEPART_HOURS 小时。 */
+export function departureTime(m: { startsAt: Date | null; departedAt?: Date | null }): Date | null {
+  if (m.departedAt) return m.departedAt;
+  return m.startsAt ? new Date(m.startsAt.getTime() - AUTO_DEPART_HOURS * 3600000) : null;
+}
+
+export function meetupPhase(m: PhaseInput, activeCount: number, now = new Date()): Phase {
   if (m.cancelled) return "CANCELLED";
   if (!m.startsAt) return "PLANNING";
-  const formed = activeCount >= m.minSize;
-  if (now < m.startsAt) return formed ? "FORMED" : "OPEN";
-  if (!formed) return "FAILED";
+  if (now < departureTime(m)!) return "OPEN";
+  if (activeCount < MIN_TO_DEPART) return "FAILED";
   const end = m.startsAt.getTime() + MEAL_DURATION_HOURS * 3600000;
   return now.getTime() >= end ? "ENDED" : "FORMED";
 }
@@ -27,9 +30,9 @@ export const PHASE_LABEL: Record<Phase, string> = {
   CANCELLED: "已取消",
   PLANNING: "约时间中",
   OPEN: "招募中",
-  FORMED: "已成局",
+  FORMED: "已发车",
   ENDED: "已结束",
-  FAILED: "未成局",
+  FAILED: "没凑成",
 };
 
 /** 饭局开始之后（吃饭进行中或已结束）。 */
@@ -37,10 +40,10 @@ export function hasStarted(startsAt: Date | null, now = new Date()) {
   return Boolean(startsAt && now >= startsAt);
 }
 
-/** 迟于开局前 24 小时、且已成局时取消，记一次缺席（F9）。 */
-export function isLateCancel(startsAt: Date | null, cancelledAt: Date, wasFormed: boolean) {
-  if (!startsAt || !wasFormed) return false;
-  return startsAt.getTime() - cancelledAt.getTime() < FREE_CANCEL_HOURS * 3600000;
+/** 发车后才退出，记一次缺席（F9）。departure 为发车时间；wasFormed=发车时人数够。 */
+export function isLateCancel(departure: Date | null, cancelledAt: Date, wasFormed: boolean) {
+  if (!departure || !wasFormed) return false;
+  return cancelledAt >= departure;
 }
 
 type Rating = { raterId: string; rateeId: string; value: string };

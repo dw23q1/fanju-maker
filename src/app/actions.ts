@@ -17,10 +17,10 @@ import {
   requireProfile,
   requireUser,
 } from "@/lib/auth";
-import { AGE_RANGES, AREAS, CATEGORIES, CUISINES, GROUP_MAX, GROUP_MIN, ONLINE_AREA, THEMES } from "@/lib/constants";
+import { AGE_RANGES, AREAS, CATEGORIES, CUISINES, MAX_SIZE_RANGE, MIN_TO_DEPART, ONLINE_AREA, THEMES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
-import { active, canSee, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
+import { active, canSee, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
 import { afterLogin, hasOwnPhoto, isProfileComplete } from "@/lib/profile";
 import { hasStarted } from "@/lib/rules";
 import { runMatching } from "@/lib/runMatching";
@@ -136,7 +136,9 @@ export async function createMeetup(formData: FormData) {
   if (!isOnline && !(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
   const theme = s("theme", 20);
   const cuisine = s("cuisine", 20);
-  const maxSize = Math.min(GROUP_MAX, Math.max(GROUP_MIN, n("maxSize") ?? GROUP_MAX));
+  // 人数上限可不填 = 不限
+  const rawMax = n("maxSize");
+  const maxSize = rawMax ? Math.min(MAX_SIZE_RANGE[1], Math.max(MAX_SIZE_RANGE[0], rawMax)) : null;
 
   const timeMode = s("timeMode", 10);
   let startsAt: Date | null = null;
@@ -171,6 +173,7 @@ export async function createMeetup(formData: FormData) {
       budgetMin: n("budgetMin"),
       budgetMax: n("budgetMax"),
       maxSize,
+      minSize: MIN_TO_DEPART,
       startsAt,
       note: s("note", 200) || null,
       isPublic,
@@ -189,9 +192,10 @@ async function joinError(meetupId: string, userId: string, token?: string | null
   if (!m) return "饭局不存在";
   if (!canSee(m, userId, token)) return "这是熟人局，需要邀请链接";
   const phase = phaseOf(m);
-  if (!["PLANNING", "OPEN", "FORMED"].includes(phase)) return "这个饭局已经不能报名了";
+  if (!["PLANNING", "OPEN"].includes(phase)) return phase === "FORMED" ? "已经发车了，不能再加入" : "这个局已经不能加入了";
+  if (m.members.some((x) => x.userId === userId && x.removedAt)) return "发起人已把你移出这个局";
   if (membershipOf(m, userId)) return null;
-  if (active(m.members).length >= m.maxSize) return "人满了";
+  if (!hasRoom(m, active(m.members).length)) return "人满了";
   const avoid = await getAvoidSet(userId);
   if (active(m.members).some((x) => avoid.has(x.userId))) return "这个饭局暂时无法加入";
   const invited = m.invites.some((i) => i.userId === userId) || token === m.inviteToken;
@@ -220,8 +224,8 @@ export async function leaveMeetup(meetupId: string) {
   const user = await requireUser(`/meetups/${meetupId}`);
   const m = await loadMeetup(meetupId);
   if (!m) fail("/meetups", "饭局不存在");
-  if (m!.hostId === user.id && m!.mode === "USER") fail(`/meetups/${meetupId}`, "发起人请用“取消饭局”");
-  if (hasStarted(m!.startsAt)) fail(`/meetups/${meetupId}`, "饭局已经开始，不能退出");
+  if (m!.hostId === user.id && m!.mode === "USER") fail(`/meetups/${meetupId}`, "发起人请用“取消这个局”");
+  if (hasStarted(m!.startsAt)) fail(`/meetups/${meetupId}`, "已经开始了，不能退出");
   await db.meetupMember.updateMany({
     where: { meetupId, userId: user.id, cancelledAt: null },
     data: { cancelledAt: new Date() },
@@ -230,6 +234,33 @@ export async function leaveMeetup(meetupId: string) {
     await db.matchRequest.deleteMany({ where: { userId: user.id, meetupId } });
   }
   redirect(`/meetups/${meetupId}`);
+}
+
+/** 发起人发车：人数够了就出发，帖子从广场消失，别人不能再加入。 */
+export async function departMeetup(meetupId: string) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id) fail(back, "只有发起人能发车");
+  if (phaseOf(m!) !== "OPEN") fail(back, "现在不能发车");
+  if (active(m!.members).length < MIN_TO_DEPART) fail(back, "至少还要有 1 个人加入才能发车");
+  await db.meetup.update({ where: { id: meetupId }, data: { departedAt: new Date() } });
+  await notifyIfFormed(meetupId);
+  revalidatePath(back);
+  redirect(`${back}?departed=1`);
+}
+
+/** 发起人在发车前把某人移出；被移出的人不能再加入，也不计缺席。 */
+export async function removeMember(meetupId: string, userId: string) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id || userId === user.id) fail(back, "只有发起人能移出成员");
+  if (!["PLANNING", "OPEN"].includes(phaseOf(m!))) fail(back, "已经发车，不能再移出成员");
+  const now = new Date();
+  await db.meetupMember.updateMany({ where: { meetupId, userId, cancelledAt: null }, data: { cancelledAt: now, removedAt: now } });
+  revalidatePath(back);
+  redirect(back);
 }
 
 export async function confirmAttendance(meetupId: string) {

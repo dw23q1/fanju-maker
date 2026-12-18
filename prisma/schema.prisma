@@ -88,7 +88,7 @@ model Meetup {
   budgetMin  Int?
   budgetMax  Int?
   minSize    Int       @default(4)
-  maxSize    Int       @default(6)
+  maxSize    Int? // 人数上限，可不填 = 不限
   startsAt   DateTime? // 投票未定时为空
   note       String?
 
@@ -97,7 +97,8 @@ model Meetup {
   isPublic    Boolean @default(true)
   inviteToken String  @unique @default(cuid())
 
-  cancelled Boolean @default(false)
+  cancelled  Boolean   @default(false)
+  departedAt DateTime? // 发起人手动发车的时间；没手动发车的，开始前 2 小时自动发车
 
   // 通知去重：每个事件只发一次邮件
   formedNotifiedAt DateTime?
@@ -130,6 +131,7 @@ model MeetupMember {
   joinedAt    DateTime  @default(now())
   confirmedAt DateTime? // F9 成局后确认出席
   cancelledAt DateTime?
+  removedAt   DateTime? // 发起人在发车前把 TA 移出；移出后不能再加入，也不计缺席
   meetup      Meetup    @relation(fields: [meetupId], references: [id], onDelete: Cascade)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

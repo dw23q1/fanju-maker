@@ -28,8 +28,12 @@ export const GROUP_MIN = 4;
 export const GROUP_MAX = 6;
 // 饭局开始后多久视为结束，进入“想不想再见”环节
 export const MEAL_DURATION_HOURS = 3;
-// 开局前多少小时以上取消不计缺席（F9）
-export const FREE_CANCEL_HOURS = 24;
+// 发车：发起人随时可以发车；没手动发车的，开始前这么多小时自动发车（Daniel 2026-12-18）
+export const AUTO_DEPART_HOURS = 2;
+// 发车至少要有几个人（发起人 + 1）
+export const MIN_TO_DEPART = 2;
+// 人数上限可不填；填的话在这个范围内
+export const MAX_SIZE_RANGE = [2, 30] as const;
 // 缺席记录达到几次后限制报名陌生人饭局（F9）
 export const ABSENCE_LIMIT = 2;
 

@@ -1,7 +1,8 @@
 import "server-only";
 import { ABSENCE_LIMIT } from "./constants";
 import { db } from "./db";
-import { avoidSet, isLateCancel, mutualAgain } from "./rules";
+import { avoidSet, departureTime, isLateCancel, mutualAgain } from "./rules";
+import { MIN_TO_DEPART } from "./constants";
 
 export async function getAvoidSet(userId: string) {
   const [ratings, blocks] = await Promise.all([
@@ -43,7 +44,7 @@ export async function getAbsences(userId: string) {
   });
   const lateCancels = cancelled.filter((m) => {
     const othersActive = m.meetup.members.filter((x) => !x.cancelledAt || x.cancelledAt > m.cancelledAt!).length;
-    return isLateCancel(m.meetup.startsAt, m.cancelledAt!, othersActive >= m.meetup.minSize);
+    return !m.removedAt && isLateCancel(departureTime(m.meetup), m.cancelledAt!, othersActive >= MIN_TO_DEPART);
   });
 
   return {

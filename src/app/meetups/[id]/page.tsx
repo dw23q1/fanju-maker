@@ -3,9 +3,10 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import {
   cancelMeetup,
-  confirmAttendance,
+  departMeetup,
   joinMeetup,
   leaveMeetup,
+  removeMember,
   pickTime,
   postMessage,
   submitRatings,
@@ -16,11 +17,11 @@ import { MemberCard, type CardMember } from "@/components/MemberCard";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Avatar, budgetText, Notice, Section } from "@/components/ui";
 import { appUrl, getCurrentUser } from "@/lib/auth";
-import { categoryOf, FREE_CANCEL_HOURS, RATING_LABEL, type RatingValue } from "@/lib/constants";
+import { AUTO_DEPART_HOURS, categoryOf, MIN_TO_DEPART, RATING_LABEL, type RatingValue } from "@/lib/constants";
 import { Icon } from "@/components/Icon";
 import { db } from "@/lib/db";
 import { parseList } from "@/lib/json";
-import { active, canSee, canSeeCards, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
+import { active, canSee, canSeeCards, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
 import { isProfileComplete } from "@/lib/profile";
 import { commonGround, hasStarted, PHASE_LABEL } from "@/lib/rules";
 import { formatCardTime, formatTime } from "@/lib/time";
@@ -45,7 +46,6 @@ export default async function MeetupPage({
   const isHost = user?.id === m.hostId;
   const showCards = canSeeCards(m, user?.id ?? null, now);
   const inviteUrl = `${appUrl()}/i/${m.inviteToken}`;
-  const withinFreeCancel = m.startsAt ? m.startsAt.getTime() - now.getTime() > FREE_CANCEL_HOURS * 3600000 : true;
 
   // 成局前只显示头像、昵称和年龄段
   const ages = [...new Set(members.map((x) => x.user.ageRange).filter(Boolean))];
@@ -82,11 +82,11 @@ export default async function MeetupPage({
   for (const o of m.pollOptions) for (const v of o.votes) voters.set(v.voterKey, v.name);
   const myVotes = new Map(m.pollOptions.flatMap((o) => o.votes.filter((v) => v.voterKey === voterKey).map((v) => [o.id, v.value])));
 
-  const canJoin = !me && ["PLANNING", "OPEN", "FORMED"].includes(phase) && members.length < m.maxSize;
+  const recruiting = phase === "PLANNING" || phase === "OPEN";
+  const canJoin = !me && recruiting && hasRoom(m, members.length);
   const loginNext = `/login?next=${encodeURIComponent(`/meetups/${id}${token ? `?t=${token}` : ""}`)}`;
 
   const cat = categoryOf(m.category);
-  const live = ["PLANNING", "OPEN", "FORMED"].includes(phase);
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${m.restaurant} ${m.address}`)}`;
   // 访客看不到真人照片
   const face = (u: { nickname: string | null; avatarUrl: string | null }) => ({ name: u.nickname ?? "?", url: user ? u.avatarUrl : null });
@@ -137,7 +137,7 @@ export default async function MeetupPage({
             <li className="flex gap-3">
               <Icon name="users" size={20} className="mt-0.5 shrink-0 text-muted" />
               <span>
-                {members.length} 人已加入 · 最多 {m.maxSize} 人
+                {members.length} 人已加入{m.maxSize ? ` · 最多 ${m.maxSize} 人` : " · 人数不限"}
                 {m.category === "FOOD" && <span className="block text-sm text-muted">{budgetText(m.budgetMin, m.budgetMax)} · 默认 AA</span>}
               </span>
             </li>
@@ -152,57 +152,62 @@ export default async function MeetupPage({
             </p>
           )}
 
-          {/* 谁会来：成局并确认出席前只显示头像和昵称 */}
+          {/* 谁会来：发车前只显示头像和昵称；发起人可以在发车前移出 */}
           {!showCards && (
             <section className="mt-8 border-t border-line pt-6">
               <h2 className="mb-4 text-[15px] font-bold">谁会来</h2>
               <ul className="grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-5">
                 {members.map((x) => (
-                  <li key={x.id} className="flex flex-col items-center gap-1.5 text-center">
+                  <li key={x.id} className="relative flex flex-col items-center gap-1.5 text-center">
                     <Avatar name={face(x.user).name} url={face(x.user).url} size={48} />
-                    <span className="w-full truncate text-xs text-[#3a3836]">{x.user.nickname}</span>
+                    <span className="w-full truncate text-xs text-[#3a3836]">{x.userId === m.hostId ? `${x.user.nickname}（发起）` : x.user.nickname}</span>
+                    {isHost && recruiting && x.userId !== m.hostId && (
+                      <form action={removeMember.bind(null, id, x.userId)} className="absolute -top-1 right-1">
+                        <button aria-label={`移出 ${x.user.nickname}`} title="移出" className="grid size-5 place-items-center rounded-full bg-ink/70 text-[11px] leading-none text-white hover:bg-ink">×</button>
+                      </form>
+                    )}
                   </li>
                 ))}
-                {Array.from({ length: Math.max(0, m.maxSize - members.length) }).map((_, i) => (
-                  <li key={`e${i}`} className="flex flex-col items-center gap-1.5">
-                    <span className="size-12 rounded-full border-2 border-dashed border-line" />
-                    <span className="text-xs text-muted">空位</span>
-                  </li>
-                ))}
+                {m.maxSize != null &&
+                  Array.from({ length: Math.max(0, Math.min(m.maxSize, 10) - members.length) }).map((_, i) => (
+                    <li key={`e${i}`} className="flex flex-col items-center gap-1.5">
+                      <span className="size-12 rounded-full border-2 border-dashed border-line" />
+                      <span className="text-xs text-muted">空位</span>
+                    </li>
+                  ))}
               </ul>
-              {ages.length > 0 && <p className="mt-4 text-xs text-muted">年龄段 {ages.join("、")}。成局并确认出席后，能看到彼此的完整资料。</p>}
+              {ages.length > 0 && <p className="mt-4 text-xs text-muted">年龄段 {ages.join("、")}。发车后，一起去的人能看到彼此的完整资料。</p>}
             </section>
           )}
 
           {/* 主要操作：手机版固定在底部 */}
           <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t border-line bg-white/95 px-5 py-3 backdrop-blur lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0">
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                {!user && canJoin && <Link href={loginNext} className="btn h-12 w-full text-base">加入</Link>}
-                {user && canJoin && (
-                  <form action={joinMeetup.bind(null, id, token)}>
-                    <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? "加入" : "填完资料后加入"}</SubmitButton>
-                  </form>
-                )}
-                {me && phase === "FORMED" && !me.confirmedAt && (
-                  <form action={confirmAttendance.bind(null, id)}>
-                    <SubmitButton className="btn h-12 w-full text-base">确认出席</SubmitButton>
-                  </form>
-                )}
-                {me && !(phase === "FORMED" && !me.confirmedAt) && live && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">你已加入</p>}
-                {!canJoin && !me && live && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">人满了</p>}
-                {!live && !me && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{PHASE_LABEL[phase]}</p>}
-              </div>
-            </div>
-            {me && phase === "FORMED" && !me.confirmedAt && (
-              <p className="mt-2 text-xs text-muted">确认后请准时到。开始前 {FREE_CANCEL_HOURS} 小时内取消或缺席，会记一次缺席。</p>
+            {!user && canJoin && <Link href={loginNext} className="btn h-12 w-full text-base">加入</Link>}
+            {user && canJoin && (
+              <form action={joinMeetup.bind(null, id, token)}>
+                <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? "加入" : "填完资料后加入"}</SubmitButton>
+              </form>
+            )}
+            {isHost && phase === "OPEN" &&
+              (members.length >= MIN_TO_DEPART ? (
+                <form action={departMeetup.bind(null, id)}>
+                  <SubmitButton className="btn h-12 w-full text-base">发车</SubmitButton>
+                </form>
+              ) : (
+                <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">等人加入后就能发车</p>
+              ))}
+            {isHost && phase === "PLANNING" && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">先在下面定好时间</p>}
+            {me && !isHost && recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">你已加入，等发起人发车</p>}
+            {me && phase === "FORMED" && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">已发车</p>}
+            {!me && recruiting && !canJoin && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">人满了</p>}
+            {!me && !recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{phase === "FORMED" ? "已经发车了" : PHASE_LABEL[phase]}</p>}
+            {isHost && phase === "OPEN" && (
+              <p className="mt-2 hidden text-xs leading-relaxed text-muted lg:block">发车后帖子从广场消失，别人不能再加入。不手动发车的话，开始前 {AUTO_DEPART_HOURS} 小时自动发车。</p>
             )}
           </div>
-          {me && !hasStarted(m.startsAt) && !(isHost && m.mode === "USER") && live && (
+          {me && !hasStarted(m.startsAt) && !(isHost && m.mode === "USER") && (recruiting || phase === "FORMED") && (
             <form action={leaveMeetup.bind(null, id)} className="mt-3 text-center">
-              <button className="btn-link">
-                退出{phase === "FORMED" && !withinFreeCancel ? `（离开始不到 ${FREE_CANCEL_HOURS} 小时，会记一次缺席）` : ""}
-              </button>
+              <button className="btn-link">退出{phase === "FORMED" ? "（已发车，退出会记一次缺席）" : ""}</button>
             </form>
           )}
 
@@ -274,7 +279,7 @@ export default async function MeetupPage({
             )}
 
             {/* 邀请链接 */}
-            {(me || isHost) && ["PLANNING", "OPEN", "FORMED"].includes(phase) && (
+            {(me || isHost) && recruiting && (
               <Section title="邀请朋友">
                 <CopyLink url={inviteUrl} />
                 <p className="mt-1.5 text-xs text-muted">发到微信群或私聊。收到链接的人不用注册就能投票选时间，想报名再登录。</p>
@@ -350,7 +355,7 @@ export default async function MeetupPage({
               <Link href={`/meetups/new?again=${id}`} className="btn-ghost w-full">和这些人再约一次</Link>
             )}
 
-            {isHost && ["PLANNING", "OPEN", "FORMED"].includes(phase) && (
+            {isHost && (recruiting || phase === "FORMED") && (
               <form action={cancelMeetup.bind(null, id)} className="mt-8 text-center">
                 <button className="btn-link text-red-700">取消这个局</button>
               </form>

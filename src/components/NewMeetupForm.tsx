@@ -120,13 +120,14 @@ export function NewMeetupForm(p: Props) {
             <input id="budgetMax" name="budgetMax" type="number" min={0} className="field" />
           </div>
           <div>
-            <label className="label" htmlFor="maxSize">最多几人</label>
-            <select id="maxSize" name="maxSize" defaultValue="6" className="field">
-              {[4, 5, 6].map((n) => <option key={n}>{n}</option>)}
+            <label className="label" htmlFor="maxSize">人数上限</label>
+            <select id="maxSize" name="maxSize" defaultValue="" className="field">
+              <option value="">不限</option>
+              {[2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map((n) => <option key={n} value={n}>{n} 人</option>)}
             </select>
           </div>
         </div>
-        <p className="text-xs text-muted">至少 4 人才成局，有花费默认 AA。</p>
+        <p className="text-xs text-muted">人够了随时可以发车；不手动发车的话，开始前 2 小时自动发车。有花费默认 AA。</p>
       </fieldset>
 
       <fieldset className="card space-y-4">

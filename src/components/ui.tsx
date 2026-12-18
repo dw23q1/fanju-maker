@@ -21,6 +21,7 @@ export function Notice({ params }: { params: Record<string, string | string[] | 
   const ok = (
     [
       ["saved", "已保存"],
+      ["departed", "已发车，已通知所有加入的人"],
       ["created", "已发起，把邀请链接发给朋友吧"],
       ["rated", "已提交。只有双方都选“想再见”才会成为饭友，单方面的选择对方永远不知道"],
       ["reported", "已收到，我们会人工处理"],

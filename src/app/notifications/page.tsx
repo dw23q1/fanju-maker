@@ -42,7 +42,7 @@ const TEXT: Record<Lang, Record<string, (names: string, n: number) => string>> =
   zh: {
     JOINED: (names, n) => (n > 2 ? `${names} 等 ${n} 人加入了你的局` : `${names} 加入了你的局`),
     INVITED: (names) => `${names} 邀请你参加`,
-    FORMED: () => "人齐了，记得去确认出席",
+    FORMED: (names, n) => (n ? `${names} 发车了，看看一起去的人` : "发车了，看看一起去的人"),
     TIME: (names) => `${names} 定好了时间`,
     CANCELLED: (names) => `${names} 取消了这个局`,
     ENDED: () => "局结束了，选一下下次还想见到谁",
@@ -50,7 +50,7 @@ const TEXT: Record<Lang, Record<string, (names: string, n: number) => string>> =
   en: {
     JOINED: (names, n) => (n > 2 ? `${names} and ${n - 2} others joined your activity` : `${names} joined your activity`),
     INVITED: (names) => `${names} invited you`,
-    FORMED: () => "It's on! Confirm you're coming",
+    FORMED: (names, n) => (n ? `${names} closed signups. See who's going` : "Signups closed. See who's going"),
     TIME: (names) => `${names} set the time`,
     CANCELLED: (names) => `${names} cancelled this activity`,
     ENDED: () => "It's over. Who would you like to meet again?",
