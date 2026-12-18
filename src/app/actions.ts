@@ -59,7 +59,14 @@ export async function emailLogin(formData: FormData) {
     data: { tokenHash: hashToken(token), email, expiresAt: new Date(Date.now() + 15 * 60000) },
   });
   const link = `${appUrl()}/api/auth/email?token=${token}&next=${encodeURIComponent(next)}`;
-  await sendLoginEmail(email, link);
+  let sent = true;
+  try {
+    await sendLoginEmail(email, link);
+  } catch (e) {
+    console.error(e);
+    sent = false;
+  }
+  if (!sent) fail("/login", "登录邮件暂时发不出去，请先用 Google 登录");
   redirect(`/login?sent=1`);
 }
 
