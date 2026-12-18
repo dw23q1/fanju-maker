@@ -22,10 +22,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <div className="mt-4">
         <Notice params={params} />
       </div>
-      <form action={saveProfile} className="mt-8 grid gap-10 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
+      <form action={saveProfile} className="mt-8 grid gap-10 md:grid-cols-[minmax(0,1fr)_240px] md:gap-12">
         <input type="hidden" name="next" value={next} />
-        <AvatarPicker name={user.nickname ?? ""} initial={user.avatarUrl} large />
-        <div className="space-y-6">
+        <div className="space-y-6 md:order-1">
           <div className="grid gap-6 sm:grid-cols-2">
             <div>
               <label className={label} htmlFor="nickname">昵称</label>
@@ -58,14 +57,18 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <input id="major" name="major" defaultValue={user.major ?? ""} className={field} />
             </div>
           </div>
-          <label className="flex items-start gap-3 pt-1">
+        </div>
+        {/* 右栏：头像、邮件通知、保存放在一起 */}
+        <div className="flex flex-col gap-6 md:order-2 md:border-l md:border-line md:pl-10">
+          <AvatarPicker name={user.nickname ?? ""} initial={user.avatarUrl} large />
+          <label className="flex items-start gap-3">
             <input type="checkbox" name="emailNotify" defaultChecked={user.emailNotify} className="mt-1 size-4 accent-chili" />
             <span className="text-[15px]">
               接收邮件通知
               <span className="block text-sm text-muted">{user.email ? `有人加入、局要开始时发到 ${user.email}` : "你的账号没有邮箱，收不到邮件。"}</span>
             </span>
           </label>
-          <SubmitButton className="btn h-12 w-full text-base sm:w-60">保存</SubmitButton>
+          <SubmitButton className="btn h-12 w-full text-base">保存</SubmitButton>
         </div>
       </form>
     </div>

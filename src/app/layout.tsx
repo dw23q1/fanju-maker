@@ -5,7 +5,6 @@ import { BottomNav, Container, LangSwitch, SideNav } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { LoginModal } from "@/components/LoginModal";
 import { LogoMark } from "@/components/Logo";
-import { Avatar } from "@/components/ui";
 import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n";
@@ -24,15 +23,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const L = t(lang);
   const oauth = oauthEnabled();
-  // 铃铛上的小红点：有人邀请你参加还没开始的局
-  const invited = user
-    ? await db.meetupInvite.count({
-        where: {
-          userId: user.id,
-          meetup: { cancelled: false, members: { none: { userId: user.id, cancelledAt: null } }, OR: [{ startsAt: null }, { startsAt: { gt: new Date() } }] },
-        },
-      })
-    : 0;
+  // 铃铛上的小红点：有没读的通知
+  const unread = user ? await db.notification.count({ where: { userId: user.id, readAt: null } }) : 0;
   const labels = { home: L.home, post: L.post, me: L.me, mainNav: L.mainNav, language: L.language };
   const logo = (
     <Link href="/meetups" className="flex items-end gap-1">
@@ -74,15 +66,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </form>
                 <div className="flex items-center justify-end gap-2 lg:gap-3">
                   {user ? (
-                    <>
-                      <Link href="/me#activity" aria-label={invited ? `${L.notifications} (${invited})` : L.notifications} className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-sesame">
-                        <Icon name="bell" />
-                        {invited > 0 && <span className="absolute right-2.5 top-2 size-2.5 rounded-full border-2 border-white bg-accent" />}
-                      </Link>
-                      <Link href="/me" aria-label={L.profile} className="hidden sm:block">
-                        <Avatar name={user.nickname ?? "?"} url={user.avatarUrl} size={36} />
-                      </Link>
-                    </>
+                    // 右上角只放铃铛；“我”在侧栏和手机底栏里
+                    <Link href="/notifications" aria-label={unread ? `${L.notifications} (${unread})` : L.notifications} className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-sesame">
+                      <Icon name="bell" />
+                      {unread > 0 && <span className="absolute right-2.5 top-2 size-2.5 rounded-full border-2 border-white bg-accent" />}
+                    </Link>
                   ) : (
                     <Link href="/login" className="btn px-5">{L.login}</Link>
                   )}

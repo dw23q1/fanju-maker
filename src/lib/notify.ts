@@ -19,6 +19,19 @@ async function sendAll(users: Recipient[], subject: string, lines: (name: string
   }
 }
 
+export type NoticeType = "JOINED" | "INVITED" | "FORMED" | "TIME" | "CANCELLED" | "ENDED";
+
+/** 站内通知：写进数据库，铃铛上出红点。失败不影响主流程。 */
+export async function pushInApp(userIds: string[], type: NoticeType, meetupId: string, actorId?: string) {
+  const ids = [...new Set(userIds)].filter((id) => id !== actorId);
+  if (!ids.length) return;
+  try {
+    await db.notification.createMany({ data: ids.map((userId) => ({ userId, type, meetupId, actorId: actorId ?? null })) });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 const meetupLink = (id: string, label: string) => ({ href: `${appUrl()}/meetups/${id}`, label });
 
 /** 刚凑够人且时间已定：通知所有成员确认出席。每个饭局只发一次。 */
@@ -27,6 +40,7 @@ export async function notifyIfFormed(meetupId: string) {
   if (!m || m.formedNotifiedAt || phaseOf(m) !== "FORMED") return;
   const claimed = await db.meetup.updateMany({ where: { id: meetupId, formedNotifiedAt: null }, data: { formedNotifiedAt: new Date() } });
   if (!claimed.count) return;
+  await pushInApp(active(m.members).map((x) => x.userId), "FORMED", m.id);
   await sendAll(
     active(m.members).map((x) => x.user),
     `成局了：${m.title}`,
@@ -45,6 +59,7 @@ export async function notifyTimePicked(meetupId: string) {
   if (!m || !m.startsAt) return;
   const inviteeIds = m.invites.map((i) => i.userId).filter((id) => !active(m.members).some((x) => x.userId === id));
   const invitees = inviteeIds.length ? await db.user.findMany({ where: { id: { in: inviteeIds } } }) : [];
+  await pushInApp([...active(m.members).map((x) => x.userId), ...inviteeIds], "TIME", m.id, m.hostId);
   await sendAll(
     [...active(m.members).filter((x) => x.userId !== m.hostId).map((x) => x.user), ...invitees],
     `时间定了：${m.title}`,
@@ -59,6 +74,7 @@ export async function notifyInvited(meetupId: string, userIds: string[]) {
   if (!userIds.length) return;
   const [m, users] = await Promise.all([loadMeetup(meetupId), db.user.findMany({ where: { id: { in: userIds } } })]);
   if (!m) return;
+  await pushInApp(userIds, "INVITED", m.id, m.hostId);
   await sendAll(
     users,
     `${m.host.nickname ?? "饭友"} 约你吃饭`,
@@ -82,6 +98,7 @@ export async function notifyEnded() {
     if (!m || phaseOf(m) !== "ENDED") continue;
     const claimed = await db.meetup.updateMany({ where: { id, endedNotifiedAt: null }, data: { endedNotifiedAt: new Date() } });
     if (!claimed.count) continue;
+    await pushInApp(active(m.members).map((x) => x.userId), "ENDED", m.id);
     await sendAll(
       active(m.members).map((x) => x.user),
       `下次还想见到谁？${m.title}`,

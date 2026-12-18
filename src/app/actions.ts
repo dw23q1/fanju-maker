@@ -27,7 +27,7 @@ import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
-import { notifyIfFormed, notifyInvited, notifyTimePicked } from "@/lib/notify";
+import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
 const fail = (path: string, msg: string): never => {
@@ -209,6 +209,8 @@ export async function joinMeetup(meetupId: string, token: string | null) {
     create: { meetupId, userId: user.id },
     update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date() },
   });
+  const host = await db.meetup.findUnique({ where: { id: meetupId }, select: { hostId: true } });
+  if (host) await pushInApp([host.hostId], "JOINED", meetupId, user.id);
   await notifyIfFormed(meetupId);
   revalidatePath(`/meetups/${meetupId}`);
   redirect(back);
@@ -244,6 +246,8 @@ export async function cancelMeetup(meetupId: string) {
   const m = await db.meetup.findUnique({ where: { id: meetupId } });
   if (!m || m.hostId !== user.id) fail(`/meetups/${meetupId}`, "只有发起人能取消");
   await db.meetup.update({ where: { id: meetupId }, data: { cancelled: true } });
+  const members = await db.meetupMember.findMany({ where: { meetupId, cancelledAt: null }, select: { userId: true } });
+  await pushInApp(members.map((x) => x.userId), "CANCELLED", meetupId, user.id);
   redirect(`/meetups/${meetupId}`);
 }
 
