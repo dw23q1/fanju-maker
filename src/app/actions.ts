@@ -17,7 +17,7 @@ import {
   requireProfile,
   requireUser,
 } from "@/lib/auth";
-import { AGE_RANGES, AREAS, CUISINES, GROUP_MAX, GROUP_MIN, THEMES } from "@/lib/constants";
+import { AGE_RANGES, AREAS, CATEGORIES, CUISINES, GROUP_MAX, GROUP_MIN, ONLINE_AREA, THEMES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
 import { active, canSee, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
@@ -28,6 +28,7 @@ import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { notifyIfFormed, notifyInvited, notifyTimePicked } from "@/lib/notify";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
 const fail = (path: string, msg: string): never => {
   const sep = path.includes("?") ? "&" : "?";
@@ -38,6 +39,13 @@ const safeNext = (v: FormDataEntryValue | null) => {
   const s = typeof v === "string" ? v : "";
   return s.startsWith("/") && !s.startsWith("//") ? s : "/meetups";
 };
+
+/** 切换界面语言（中文 / EN），一年有效。 */
+export async function setLang(formData: FormData) {
+  const lang = parseLang(String(formData.get("lang") ?? ""));
+  (await cookies()).set(LANG_COOKIE, lang, { path: "/", sameSite: "lax", maxAge: 365 * 86400 });
+  redirect(safeNext(formData.get("back")));
+}
 
 /* ---------------- 登录 ---------------- */
 
@@ -140,11 +148,14 @@ export async function createMeetup(formData: FormData) {
     return Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   };
   const title = s("title", 40);
+  const isOnline = s("isOnline", 2) === "1";
   const restaurant = s("restaurant", 60);
-  const address = s("address", 120);
-  const area = s("area", 40);
-  if (!title || !restaurant || !address) fail("/meetups/new", "标题、餐厅和地址都要填");
-  if (!(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
+  const address = isOnline ? ONLINE_AREA : s("address", 120);
+  const area = isOnline ? ONLINE_AREA : s("area", 40);
+  const categoryRaw = s("category", 20);
+  const category = CATEGORIES.some((c) => c.key === categoryRaw) ? categoryRaw : "OTHER";
+  if (!title || !restaurant || !address) fail("/meetups/new", isOnline ? "标题和平台都要填" : "标题、地点和地址都要填");
+  if (!isOnline && !(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
   const theme = s("theme", 20);
   const cuisine = s("cuisine", 20);
   const maxSize = Math.min(GROUP_MAX, Math.max(GROUP_MIN, n("maxSize") ?? GROUP_MAX));
@@ -172,8 +183,10 @@ export async function createMeetup(formData: FormData) {
     data: {
       hostId: user.id,
       title,
+      category,
+      isOnline,
       theme: (THEMES as readonly string[]).includes(theme) ? theme : null,
-      cuisine: (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
+      cuisine: category === "FOOD" && (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
       restaurant,
       address,
       area,

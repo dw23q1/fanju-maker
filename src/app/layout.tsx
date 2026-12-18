@@ -1,64 +1,99 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { BottomNav, Container, LangSwitch, SideNav } from "@/components/Shell";
+import { Icon } from "@/components/Icon";
+import { Avatar } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { getLang } from "@/lib/i18n";
+import { t } from "@/lib/lang";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "搭子饭局 · 悉尼",
-  description: "选口味、区域和预算，凑一桌 4–6 人的饭局；吃完互相想再见，就成了饭友。",
+  title: "有局 · 悉尼",
+  description: "吃饭、学习、运动、出去玩，在悉尼凑一个局；结束后互相想再见，就成了搭子。",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fbf6ee" };
-
-const NAV = [
-  { href: "/meetups", label: "饭局广场", icon: "🍜" },
-  { href: "/match", label: "帮我凑局", icon: "🎲" },
-  { href: "/meetups/new", label: "发起", icon: "＋" },
-  { href: "/friends", label: "饭友", icon: "🤝" },
-  { href: "/me", label: "我的", icon: "🙂" },
-];
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
+  const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
+  const L = t(lang);
+  // 铃铛上的小红点：有人邀请你参加还没开始的局
+  const invited = user
+    ? await db.meetupInvite.count({
+        where: {
+          userId: user.id,
+          meetup: { cancelled: false, members: { none: { userId: user.id, cancelledAt: null } }, OR: [{ startsAt: null }, { startsAt: { gt: new Date() } }] },
+        },
+      })
+    : 0;
+  const labels = { home: L.home, post: L.post, me: L.me, mainNav: L.mainNav, language: L.language };
+  const logo = (
+    <Link href={user ? "/meetups" : "/"} className="flex items-baseline gap-1">
+      <span className="text-[28px] font-black leading-none tracking-tight text-accent">有局</span>
+      <span className="text-[13px] text-muted">{L.city}</span>
+    </Link>
+  );
+
   return (
-    <html lang="zh-CN">
+    <html lang={lang === "en" ? "en" : "zh-CN"}>
       <body className="min-h-dvh antialiased">
-        <header className="sticky top-0 z-20 border-b border-line bg-cream/90 backdrop-blur">
-          <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-            <Link href={user ? "/meetups" : "/"} className="h-display text-xl font-bold tracking-wide">
-              搭子饭局<span className="ml-1 text-chili">·</span>
-              <span className="ml-1 text-sm font-normal text-muted">悉尼</span>
-            </Link>
+        <div className="lg:flex">
+          <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-12 overflow-y-auto py-8 pl-9 pr-8 lg:flex">
+            <div className="px-4">{logo}</div>
             {user ? (
-              <nav className="hidden gap-5 text-sm sm:flex">
-                {NAV.map((n) => (
-                  <Link key={n.href} href={n.href} className="text-muted hover:text-ink">
-                    {n.label}
-                  </Link>
-                ))}
-              </nav>
+              <SideNav labels={labels} />
             ) : (
-              <Link href="/login" className="btn-ghost">
-                登录
-              </Link>
+              <Link href="/login" className="btn py-3 text-base">{L.login}</Link>
             )}
-          </div>
-        </header>
-        <main className="mx-auto max-w-3xl px-4 pb-28 pt-5 sm:pb-12">{children}</main>
-        {user && (
-          <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper/95 backdrop-blur sm:hidden">
-            <div className="mx-auto grid max-w-3xl grid-cols-5 text-center text-[11px] text-muted">
-              {NAV.map((n) => (
-                <Link key={n.href} href={n.href} className="flex flex-col items-center gap-0.5 py-2">
-                  <span className={n.icon === "＋" ? "grid size-7 place-items-center rounded-full bg-chili text-base font-bold text-white" : "text-lg leading-7"}>
-                    {n.icon}
-                  </span>
-                  {n.label}
-                </Link>
-              ))}
+            <div className="flex flex-col gap-5 px-4">
+              <p className="text-xs leading-[1.9] text-muted">
+                {L.rules}
+                <br />
+                {L.privacy}
+                <br />
+                {L.feedback}
+              </p>
+              <Suspense>
+                <LangSwitch lang={lang} label={L.language} />
+              </Suspense>
             </div>
-          </nav>
-        )}
+          </aside>
+
+          <div className="min-w-0 flex-1">
+            <header className="sticky top-0 z-20 bg-white/95 backdrop-blur">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] lg:gap-4 lg:pb-4 lg:pl-4 lg:pr-10 lg:pt-6">
+                <div className="lg:invisible">{logo}</div>
+                <form action="/meetups" role="search" className="flex h-11 items-center gap-2.5 rounded-full bg-sesame px-4 text-muted">
+                  <Icon name="search" size={18} stroke={2} />
+                  <label htmlFor="q" className="sr-only">{L.search}</label>
+                  <input id="q" name="q" type="search" placeholder={L.search} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted" />
+                </form>
+                <div className="flex items-center justify-end gap-2 lg:gap-3">
+                  {user ? (
+                    <>
+                      <Link href="/me#activity" aria-label={invited ? `${L.notifications} (${invited})` : L.notifications} className="relative grid size-11 place-items-center rounded-full text-ink hover:bg-sesame">
+                        <Icon name="bell" />
+                        {invited > 0 && <span className="absolute right-2.5 top-2 size-2.5 rounded-full border-2 border-white bg-accent" />}
+                      </Link>
+                      <Link href="/me" aria-label={L.profile} className="hidden sm:block">
+                        <Avatar name={user.nickname ?? "?"} url={user.avatarUrl} size={36} />
+                      </Link>
+                    </>
+                  ) : (
+                    <Link href="/login" className="btn-ghost">{L.login}</Link>
+                  )}
+                </div>
+              </div>
+            </header>
+            <main className="px-4 pb-28 pt-2 lg:pb-12 lg:pl-4 lg:pr-10">
+              <Container>{children}</Container>
+            </main>
+          </div>
+        </div>
+        {user && <BottomNav labels={labels} />}
       </body>
     </html>
   );

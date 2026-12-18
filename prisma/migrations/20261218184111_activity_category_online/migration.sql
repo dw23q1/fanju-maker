@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Meetup" ADD COLUMN     "category" TEXT NOT NULL DEFAULT 'FOOD',
+ADD COLUMN     "isOnline" BOOLEAN NOT NULL DEFAULT false;

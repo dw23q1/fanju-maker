@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { appealAbsence, logout } from "@/app/actions";
+import { Suspense } from "react";
+import { MeetupListItem, type ListItem } from "@/components/MeetupListItem";
+import { LangSwitch } from "@/components/Shell";
 import { Avatar, Empty, Notice, Section } from "@/components/ui";
+import { getLang } from "@/lib/i18n";
+import { t } from "@/lib/lang";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { ABSENCE_LIMIT, RATING_LABEL, type RatingValue } from "@/lib/constants";
 import { db } from "@/lib/db";
@@ -20,6 +25,29 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
     orderBy: { startsAt: "desc" },
   });
   const ended = meetups.filter((m) => meetupPhase(m, m.members.length, now) === "ENDED");
+
+  // 从首页挪过来：邀请我的局、我参加的局（首页只放广场）
+  const include = { members: { where: { cancelledAt: null }, include: { user: true } } } as const;
+  const [invited, mine, lang] = await Promise.all([
+    db.meetup.findMany({
+      where: { cancelled: false, invites: { some: { userId: user.id } }, members: { none: { userId: user.id, cancelledAt: null } }, OR: [{ startsAt: null }, { startsAt: { gt: now } }] },
+      include,
+      orderBy: { startsAt: "asc" },
+    }),
+    db.meetup.findMany({
+      where: { cancelled: false, members: { some: { userId: user.id, cancelledAt: null } }, OR: [{ startsAt: null }, { startsAt: { gt: new Date(now.getTime() - 3 * 3600000) } }] },
+      include,
+      orderBy: { startsAt: "asc" },
+    }),
+    getLang(),
+  ]);
+  const toItem = (m: (typeof mine)[number], badge?: string): ListItem => ({
+    ...m,
+    count: m.members.length,
+    phase: meetupPhase(m, m.members.length, now),
+    ages: [...new Set(m.members.map((x) => x.user.ageRange).filter((a): a is string => Boolean(a)))],
+    badge,
+  });
   const [friendIds, absences, againRaters, myRatings] = await Promise.all([
     getFriendIds(user.id),
     getAbsences(user.id),
@@ -58,6 +86,26 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         ))}
       </div>
       <p className="-mt-4 mb-6 text-xs text-muted">只显示汇总数字，不会告诉你具体是谁选了什么。</p>
+
+      <div id="activity" className="scroll-mt-24">
+        {invited.length > 0 && (
+          <Section title="邀请你的局">
+            <div className="space-y-3">{invited.map((m) => <MeetupListItem key={m.id} m={toItem(m, "邀请")} />)}</div>
+          </Section>
+        )}
+        <Section title="我参加的局">
+          {mine.length ? (
+            <div className="space-y-3">{mine.map((m) => <MeetupListItem key={m.id} m={toItem(m, m.hostId === user.id ? "我发起" : undefined)} />)}</div>
+          ) : (
+            <Empty>还没有参加的局。去<Link href="/meetups" className="text-chili underline">首页</Link>看看，或者<Link href="/meetups/new" className="text-chili underline">发起一个</Link>。</Empty>
+          )}
+        </Section>
+      </div>
+
+      <div className="mb-6 flex flex-wrap gap-2">
+        <Link href="/friends" className="btn-ghost">饭友</Link>
+        <Link href="/match" className="btn-ghost">帮我凑饭局</Link>
+      </div>
 
       {/* F11 饭局日志 */}
       <Section title="饭局日志">
@@ -126,6 +174,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
       {isAdmin(user) && (
         <Link href="/admin" className="btn-ghost mt-8 w-full">管理后台</Link>
       )}
+      <div className="mt-8 flex items-center justify-between lg:hidden">
+        <span className="text-sm text-muted">{t(lang).language}</span>
+        <Suspense>
+          <LangSwitch lang={lang} label={t(lang).language} />
+        </Suspense>
+      </div>
       <form action={logout} className="mt-10 text-center">
         <button className="btn-link">退出登录</button>
       </form>

@@ -39,3 +39,20 @@ export const RATING_LABEL = {
   NEVER: "不想再见",
 } as const;
 export type RatingValue = keyof typeof RATING_LABEL;
+
+// 活动分类：不只是吃饭，任何合法的组局都可以（2026-12 设计改版）
+export const CATEGORIES = [
+  { key: "FOOD", zh: "吃饭", en: "Food", tint: "#FFD9C7" },
+  { key: "STUDY", zh: "学习", en: "Study", tint: "#D6DCFF" },
+  { key: "SPORTS", zh: "运动", en: "Sports", tint: "#C8F0DA" },
+  { key: "OUTING", zh: "出去玩", en: "Outings", tint: "#FFE98A" },
+  { key: "SHOWS", zh: "看展演出", en: "Shows", tint: "#D6DCFF" },
+  { key: "GAMES", zh: "桌游", en: "Board games", tint: "#FFE98A" },
+  { key: "TALK", zh: "分享会", en: "Talks", tint: "#C8F0DA" },
+  { key: "OTHER", zh: "其他", en: "Other", tint: "#FFD9C7" },
+] as const;
+export type CategoryKey = (typeof CATEGORIES)[number]["key"];
+export const categoryOf = (key: string) => CATEGORIES.find((c) => c.key === key) ?? CATEGORIES[CATEGORIES.length - 1];
+
+// 线上活动的区域和地址统一写成这个值
+export const ONLINE_AREA = "线上";

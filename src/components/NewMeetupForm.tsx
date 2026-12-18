@@ -6,6 +6,8 @@ import { SubmitButton } from "./SubmitButton";
 import { Avatar } from "./ui";
 
 type Props = {
+  categories: readonly { key: string; zh: string }[];
+  defaultCategory?: string;
   areas: readonly string[];
   cuisines: readonly string[];
   themes: readonly string[];
@@ -23,40 +25,83 @@ export function NewMeetupForm(p: Props) {
   const [timeMode, setTimeMode] = useState<"fixed" | "poll">(p.defaultPrivate ? "poll" : "fixed");
   const [options, setOptions] = useState(["", ""]);
   const [isPublic, setIsPublic] = useState(!p.defaultPrivate);
+  const [category, setCategory] = useState(p.defaultCategory ?? "FOOD");
+  const [online, setOnline] = useState(false);
+  const isFood = category === "FOOD";
 
   return (
     <form action={createMeetup} className="space-y-6">
       <fieldset className="card space-y-4">
-        <legend className="px-1 text-sm font-bold text-chili">吃什么、在哪吃</legend>
+        <legend className="px-1 text-sm font-bold text-chili">做什么、在哪</legend>
         <div>
-          <label className="label" htmlFor="title">饭局标题</label>
-          <input id="title" name="title" required maxLength={40} defaultValue={p.defaultTitle} placeholder="周五 CBD 川菜局，能吃辣的来" className="field" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="label" htmlFor="restaurant">餐厅</label>
-            <input id="restaurant" name="restaurant" required maxLength={60} defaultValue={p.defaultRestaurant} className="field" />
+          <p className="label">分类</p>
+          <input type="hidden" name="category" value={category} />
+          <div className="flex flex-wrap gap-2">
+            {p.categories.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                aria-pressed={category === c.key}
+                onClick={() => setCategory(c.key)}
+                className={`rounded-full px-4 py-2 text-sm ${category === c.key ? "bg-ink font-bold text-white" : "bg-sesame text-ink"}`}
+              >
+                {c.zh}
+              </button>
+            ))}
           </div>
-          <div>
-            <label className="label" htmlFor="address">地址</label>
-            <input id="address" name="address" required maxLength={120} defaultValue={p.defaultAddress} placeholder="只能是餐厅，不能是私人住址" className="field" />
+        </div>
+        <div>
+          <label className="label" htmlFor="title">标题</label>
+          <input id="title" name="title" required maxLength={40} defaultValue={p.defaultTitle} placeholder="周五 CBD 川菜局，能吃辣的来 / 期末周图书馆互相监督" className="field" />
+          <p className="mt-1 text-xs text-muted">标题或说明里有中文，就只出现在中文广场；全英文就只出现在英文广场。</p>
+        </div>
+        <div>
+          <input type="hidden" name="isOnline" value={online ? "1" : ""} />
+          <div className="grid grid-cols-2 gap-2 rounded-full bg-sesame p-1 text-sm">
+            {[false, true].map((v) => (
+              <button key={String(v)} type="button" aria-pressed={online === v} onClick={() => setOnline(v)} className={`rounded-full py-2 font-semibold ${online === v ? "bg-paper shadow" : "text-muted"}`}>
+                {v ? "线上" : "线下"}
+              </button>
+            ))}
           </div>
         </div>
+        {online ? (
+          <div>
+            <label className="label" htmlFor="restaurant">平台</label>
+            <input id="restaurant" name="restaurant" required maxLength={60} placeholder="Zoom / 腾讯会议 / Discord" className="field" />
+            <p className="mt-1 text-xs text-muted">会议链接请在活动页的留言板里发给已报名的人。</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="restaurant">{isFood ? "餐厅" : "地点"}</label>
+              <input id="restaurant" name="restaurant" required maxLength={60} defaultValue={p.defaultRestaurant} placeholder={isFood ? undefined : "如 Fisher Library / Bondi Beach"} className="field" />
+            </div>
+            <div>
+              <label className="label" htmlFor="address">地址</label>
+              <input id="address" name="address" required maxLength={120} defaultValue={p.defaultAddress} placeholder="只能是公共场所，不能是私人住址" className="field" />
+            </div>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="label" htmlFor="area">区域</label>
-            <select id="area" name="area" required defaultValue={p.defaultArea ?? ""} className="field">
-              <option value="" disabled>请选择</option>
-              {p.areas.map((a) => <option key={a}>{a}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="cuisine">菜系</label>
-            <select id="cuisine" name="cuisine" defaultValue={p.defaultCuisine ?? ""} className="field">
-              <option value="">不限</option>
-              {p.cuisines.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
+          {!online && (
+            <div>
+              <label className="label" htmlFor="area">区域</label>
+              <select id="area" name="area" required defaultValue={p.defaultArea ?? ""} className="field">
+                <option value="" disabled>请选择</option>
+                {p.areas.map((a) => <option key={a}>{a}</option>)}
+              </select>
+            </div>
+          )}
+          {isFood && (
+            <div>
+              <label className="label" htmlFor="cuisine">菜系</label>
+              <select id="cuisine" name="cuisine" defaultValue={p.defaultCuisine ?? ""} className="field">
+                <option value="">不限</option>
+                {p.cuisines.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label className="label" htmlFor="theme">主题</label>
             <select id="theme" name="theme" defaultValue="" className="field">
@@ -67,11 +112,11 @@ export function NewMeetupForm(p: Props) {
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="label" htmlFor="budgetMin">人均 $ 起</label>
+            <label className="label" htmlFor="budgetMin">人均花费 $ 起</label>
             <input id="budgetMin" name="budgetMin" type="number" min={0} className="field" />
           </div>
           <div>
-            <label className="label" htmlFor="budgetMax">人均 $ 至</label>
+            <label className="label" htmlFor="budgetMax">人均花费 $ 至</label>
             <input id="budgetMax" name="budgetMax" type="number" min={0} className="field" />
           </div>
           <div>
@@ -81,7 +126,7 @@ export function NewMeetupForm(p: Props) {
             </select>
           </div>
         </div>
-        <p className="text-xs text-muted">至少 4 人才成局，默认 AA。</p>
+        <p className="text-xs text-muted">至少 4 人才成局，有花费默认 AA。</p>
       </fieldset>
 
       <fieldset className="card space-y-4">
@@ -96,7 +141,7 @@ export function NewMeetupForm(p: Props) {
         </div>
         {timeMode === "fixed" ? (
           <div>
-            <label className="label" htmlFor="startsAt">开饭时间（悉尼时间）</label>
+            <label className="label" htmlFor="startsAt">开始时间（悉尼时间）</label>
             <input id="startsAt" name="startsAt" type="datetime-local" required className="field" />
           </div>
         ) : (
@@ -129,7 +174,7 @@ export function NewMeetupForm(p: Props) {
         <label className="flex items-start gap-3">
           <input type="checkbox" name="isPublic" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="mt-1 size-4 accent-chili" />
           <span>
-            <span className="font-semibold">在饭局广场公开，空位开放给陌生人</span>
+            <span className="font-semibold">在广场公开，空位开放给陌生人</span>
             <span className="block text-sm text-muted">不勾选就是熟人局：只有你邀请的饭友和拿到邀请链接的人能看到。</span>
           </span>
         </label>
@@ -154,10 +199,10 @@ export function NewMeetupForm(p: Props) {
 
       <div>
         <label className="label" htmlFor="note">补充说明（选填）</label>
-        <textarea id="note" name="note" rows={2} maxLength={200} className="field" placeholder="已订 6 人位 / 会说英语也欢迎 / 吃完可以去喝奶茶" />
+        <textarea id="note" name="note" rows={2} maxLength={200} className="field" placeholder="已订 6 人位 / 新手也欢迎 / 结束后可以去喝奶茶" />
       </div>
 
-      <SubmitButton className="btn w-full py-3">发起饭局</SubmitButton>
+      <SubmitButton className="btn w-full py-3">发起</SubmitButton>
     </form>
   );
 }

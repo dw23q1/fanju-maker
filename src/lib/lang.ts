@@ -1,0 +1,79 @@
+// 界面语言：只切换界面文字；帖子按“有没有汉字”分到中文或英文广场（Daniel 2026-12-18 定的规则）。
+// 纯函数，方便单元测试。
+
+export type Lang = "zh" | "en";
+export const LANG_COOKIE = "fj_lang";
+
+export const parseLang = (v: string | undefined | null): Lang => (v === "en" ? "en" : "zh");
+
+const HAN = /\p{Script=Han}/u;
+
+/** 文本里是否有汉字。 */
+export const hasHan = (text: string) => HAN.test(text);
+
+/** 帖子属于哪个广场：标题或说明里有汉字就是中文帖，否则是英文帖。 */
+export function postLang(m: { title: string; note?: string | null }): Lang {
+  return hasHan(`${m.title} ${m.note ?? ""}`) ? "zh" : "en";
+}
+
+/** 中文界面只看中文帖，英文界面只看英文帖。 */
+export const visibleIn = (lang: Lang, m: { title: string; note?: string | null }) => postLang(m) === lang;
+
+const DICT = {
+  zh: {
+    city: "悉尼",
+    home: "首页",
+    post: "发起",
+    me: "我",
+    login: "登录",
+    search: "搜活动、地点或发起人",
+    notifications: "通知",
+    profile: "我的主页",
+    mainNav: "主导航",
+    categories: "分类",
+    nearby: "附近",
+    online: "线上",
+    onlineAnywhere: "不限地点",
+    joined: (n: number) => `已有 ${n} 人加入`,
+    tbd: "时间投票中",
+    rules: "社区规则",
+    privacy: "隐私政策",
+    feedback: "反馈建议",
+    language: "语言",
+    empty: "这里还没有活动。",
+    emptyCta: "发起第一个",
+    completeProfile: "先填资料才能报名：昵称、年龄段、一句话介绍、3 个兴趣标签。",
+    completeProfileCta: "去填写",
+    results: (q: string) => `“${q}”的搜索结果`,
+    clearSearch: "清除搜索",
+  },
+  en: {
+    city: "Sydney",
+    home: "Home",
+    post: "Post",
+    me: "Me",
+    login: "Log in",
+    search: "Search activities, places or hosts",
+    notifications: "Notifications",
+    profile: "My profile",
+    mainNav: "Main",
+    categories: "Categories",
+    nearby: "Nearby",
+    online: "Online",
+    onlineAnywhere: "Anywhere",
+    joined: (n: number) => `${n} joined`,
+    tbd: "Time being voted",
+    rules: "Community rules",
+    privacy: "Privacy",
+    feedback: "Feedback",
+    language: "Language",
+    empty: "No activities here yet.",
+    emptyCta: "Post the first one",
+    completeProfile: "Finish your profile to join: nickname, age range, a short intro and 3 interests.",
+    completeProfileCta: "Finish profile",
+    results: (q: string) => `Results for “${q}”`,
+    clearSearch: "Clear search",
+  },
+} as const;
+
+export const t = (lang: Lang) => DICT[lang];
