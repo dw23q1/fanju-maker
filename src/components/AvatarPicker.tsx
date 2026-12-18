@@ -27,17 +27,17 @@ export function AvatarPicker({ name, initial, large = false }: { name: string; i
 
   const input = <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />;
   if (large) {
-    // 资料页大号版：整张头像就是上传按钮
+    // 资料页版：头像在上，上传按钮在下
     return (
       <div className="flex flex-col items-center text-center">
         <input type="hidden" name="avatarUrl" value={value} />
-        <label className="group relative block cursor-pointer overflow-hidden rounded-full">
-          <Avatar name={name || "?"} url={value || null} size={168} />
-          <span className="absolute inset-x-0 bottom-0 bg-ink/55 pb-4 pt-2 text-sm font-bold text-white">{value ? "换一张" : "上传本人照片"}</span>
+        <Avatar name={name || "?"} url={value || null} size={104} />
+        <label className="btn-ghost mt-4 cursor-pointer px-4 py-1.5 text-sm">
+          {value ? "换一张" : "上传本人照片"}
           {input}
         </label>
         {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
-        <p className="mt-3 max-w-[220px] text-sm leading-relaxed text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>
+        <p className="mt-3 max-w-[200px] text-xs leading-relaxed text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>
       </div>
     );
   }

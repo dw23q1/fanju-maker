@@ -22,7 +22,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <div className="mt-4">
         <Notice params={params} />
       </div>
-      <form action={saveProfile} className="mt-8 grid gap-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14">
+      <form action={saveProfile} className="mt-8 grid gap-10 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
         <input type="hidden" name="next" value={next} />
         <AvatarPicker name={user.nickname ?? ""} initial={user.avatarUrl} large />
         <div className="space-y-6">
