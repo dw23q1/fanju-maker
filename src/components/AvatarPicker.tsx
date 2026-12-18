@@ -5,7 +5,8 @@ import { Avatar } from "./ui";
 
 /** 选图后在浏览器里裁成 256×256 的 JPEG，直接存进数据库，不需要额外的文件存储。 */
 export function AvatarPicker({ name, initial }: { name: string; initial: string | null }) {
-  const [value, setValue] = useState(initial ?? "");
+  // 只有自己上传的照片才算数，Google 带过来的头像要换成本人照片
+  const [value, setValue] = useState(initial?.startsWith("data:image/") ? initial : "");
   const [error, setError] = useState<string | null>(null);
 
   async function onFile(file: File) {
@@ -30,16 +31,11 @@ export function AvatarPicker({ name, initial }: { name: string; initial: string 
       <div className="flex-1">
         <input type="hidden" name="avatarUrl" value={value} />
         <label className="btn-ghost cursor-pointer">
-          {value ? "换一张头像" : "上传头像"}
+          {value ? "换一张" : "上传本人照片"}
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
         </label>
-        {value && (
-          <button type="button" className="btn-link ml-3" onClick={() => setValue("")}>
-            用默认头像
-          </button>
-        )}
         {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
-        <p className="mt-1 text-xs text-muted">选填。建议用能看清脸的照片，见面时好认。</p>
+        <p className="mt-1 text-xs text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>
       </div>
     </div>
   );

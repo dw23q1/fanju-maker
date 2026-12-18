@@ -14,7 +14,8 @@ export default async function Home() {
       <h1 className="text-4xl font-black leading-tight tracking-tight sm:text-5xl">今晚有局吗？</h1>
       <p className="mt-4 max-w-xl text-lg text-muted">悉尼留学生的组局工具。发一个局，或者找一个局加入，凑够人就出发。</p>
       <div className="mt-8 flex gap-3">
-        <Link href="/login" className="btn px-6 py-3 text-base">开始</Link>
+        <Link href="/meetups" className="btn px-6 py-3 text-base">先逛逛</Link>
+        <Link href="/login" className="btn-ghost px-6 py-3 text-base">登录</Link>
       </div>
       <ol className="mt-14 grid gap-6 sm:grid-cols-3">
         {steps.map(([title, body]) => (

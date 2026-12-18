@@ -21,7 +21,7 @@ import { AGE_RANGES, AREAS, CATEGORIES, CUISINES, GROUP_MAX, GROUP_MIN, ONLINE_A
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
 import { active, canSee, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
-import { isProfileComplete } from "@/lib/profile";
+import { afterLogin, hasOwnPhoto, isProfileComplete } from "@/lib/profile";
 import { hasStarted } from "@/lib/rules";
 import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
@@ -55,7 +55,7 @@ export async function devLogin(formData: FormData) {
   if (!z.email().safeParse(email).success) fail("/login", "邮箱格式不对");
   const user = await findOrCreateUser({ email });
   await createSession(user.id);
-  redirect(safeNext(formData.get("next")));
+  redirect(afterLogin(user, safeNext(formData.get("next"))));
 }
 
 export async function emailLogin(formData: FormData) {
@@ -134,6 +134,7 @@ export async function saveProfile(formData: FormData) {
     },
   });
   const next = safeNext(formData.get("next"));
+  if (!hasOwnPhoto(updated.avatarUrl)) fail(`/profile?next=${encodeURIComponent(next)}`, "请上传一张有你本人的真人照片");
   if (!isProfileComplete(updated)) fail(`/profile?next=${encodeURIComponent(next)}`, "资料还没填完：昵称、年龄段、一句话介绍和至少 3 个兴趣标签都是必填");
   redirect(`${next}${next.includes("?") ? "&" : "?"}saved=1`);
 }

@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { notifyEnded } from "@/lib/notify";
 import { ActivityCard } from "@/components/ActivityCard";
 import { Notice } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n";
@@ -18,7 +18,8 @@ type Tab = "nearby" | "online" | (typeof CATEGORIES)[number]["key"];
 
 export default async function MeetupsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
-  const user = await requireUser("/meetups");
+  // 不登录也能逛广场；加入或发起时才要求登录
+  const user = await getCurrentUser();
   const lang = await getLang();
   const L = t(lang);
   // 免费版定时任务每天只跑一次，这里顺带补发结束后的提醒，响应发出后再执行
@@ -27,16 +28,16 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
   const now = new Date();
   const q = (params.q ?? "").trim().slice(0, 40);
   const tab: Tab = (["nearby", "online", ...CATEGORIES.map((c) => c.key)] as string[]).includes(params.tab ?? "") ? (params.tab as Tab) : "nearby";
-  const avoid = await getAvoidSet(user.id);
-  const myCuisines = parseList(user.cuisines);
-  const myAreas = parseList(user.areas);
+  const avoid = user ? await getAvoidSet(user.id) : new Set<string>();
+  const myCuisines = user ? parseList(user.cuisines) : [];
+  const myAreas = user ? parseList(user.areas) : [];
   const hardFilter = process.env.MATCH_HARD_FILTER === "true";
 
   const open = await db.meetup.findMany({
     where: {
       cancelled: false,
       isPublic: true,
-      members: { none: { userId: user.id, cancelledAt: null } },
+      ...(user ? { members: { none: { userId: user.id, cancelledAt: null } } } : {}),
       OR: [{ startsAt: null }, { startsAt: { gt: now } }],
       ...(tab === "nearby" ? { isOnline: false } : tab === "online" ? { isOnline: true } : { category: tab }),
       ...(q
@@ -62,8 +63,9 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
   const score = (m: (typeof open)[number]) =>
     (myAreas.includes(m.area) ? 3 : 0) +
     (m.cuisine && myCuisines.includes(m.cuisine) ? 2 : 0) +
-    (budgetOverlap({ min: user.budgetMin, max: user.budgetMax }, { min: m.budgetMin, max: m.budgetMax }) ? 2 : 0);
+    (user && budgetOverlap({ min: user.budgetMin, max: user.budgetMax }, { min: m.budgetMin, max: m.budgetMax }) ? 2 : 0);
 
+  // 没登录的访客看不到真人照片，只看到昵称首字头像
   const feed = open
     .filter((m) => visibleIn(lang, m))
     .filter((m) => m.members.length < m.maxSize)
@@ -71,10 +73,11 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     .filter((m) => !hardFilter || tab !== "nearby" || myAreas.length === 0 || myAreas.includes(m.area))
     .sort((a, b) => (tab === "nearby" ? score(b) - score(a) : 0) || (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity));
 
+  // “线上”相对没那么重要，放在最后（Daniel 2026-12-18）
   const tabs: { key: Tab; label: string }[] = [
     { key: "nearby", label: L.nearby },
-    { key: "online", label: L.online },
     ...CATEGORIES.map((c) => ({ key: c.key, label: c[lang] })),
+    { key: "online", label: L.online },
   ];
   const tabHref = (key: Tab, keepQ = true) => {
     const next = new URLSearchParams();
@@ -87,14 +90,14 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
   return (
     <div>
       <Notice params={params} />
-      {!isProfileComplete(user) && (
+      {user && !isProfileComplete(user) && (
         <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-sesame px-4 py-3 text-sm">
           {L.completeProfile}
           <Link href="/profile?need=1" className="font-bold text-chili underline underline-offset-4">{L.completeProfileCta}</Link>
         </p>
       )}
 
-      <nav aria-label={L.categories} className="-mx-4 mb-6 flex gap-1 overflow-x-auto px-4 text-[15px] lg:mx-0 lg:flex-wrap lg:px-0">
+      <nav aria-label={L.categories} className="-mx-5 mb-6 flex gap-1 overflow-x-auto px-5 text-[15px] lg:mx-0 lg:flex-wrap lg:px-0">
         {tabs.map((it) => (
           <Link
             key={it.key}
@@ -115,9 +118,9 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
       )}
 
       {feed.length ? (
-        <div className="columns-2 gap-4 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
+        <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
           {feed.map((m) => (
-            <ActivityCard key={m.id} lang={lang} m={{ ...m, people: m.members.map((x) => x.user) }} />
+            <ActivityCard key={m.id} lang={lang} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
           ))}
         </div>
       ) : (

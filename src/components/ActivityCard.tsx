@@ -20,8 +20,10 @@ export type CardItem = {
 };
 
 // 封面高度错落，形成瀑布流；按 id 固定，刷新不跳
+// 手机版封面更高：一屏大约看到 4 张卡片，留出呼吸感
 const RATIOS = ["5 / 4", "1 / 1", "4 / 5"];
-const ratioOf = (id: string) => RATIOS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % RATIOS.length];
+const MOBILE_RATIOS = ["4 / 5", "3 / 4", "2 / 3"];
+const indexOf = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % RATIOS.length;
 
 /** 广场卡片：封面写做什么，下面写在哪、谁发起、谁已经来了（头像叠在一起）。没有照片时用分类色 + 大字自动生成封面。 */
 export function ActivityCard({ m, lang }: { m: CardItem; lang: Lang }) {
@@ -30,18 +32,21 @@ export function ActivityCard({ m, lang }: { m: CardItem; lang: Lang }) {
   const shown = m.people.slice(0, 4);
   const more = m.people.length - shown.length;
   return (
-    <Link href={`/meetups/${m.id}`} className="group mb-7 block break-inside-avoid">
-      <div className="flex flex-col justify-between rounded-2xl p-4" style={{ aspectRatio: ratioOf(m.id), background: cat.tint }}>
+    <Link href={`/meetups/${m.id}`} className="group mb-9 block break-inside-avoid lg:mb-7">
+      <div
+        className="flex aspect-[var(--ratio-m)] flex-col justify-between rounded-2xl p-4 sm:aspect-[var(--ratio)]"
+        style={{ "--ratio": RATIOS[indexOf(m.id)], "--ratio-m": MOBILE_RATIOS[indexOf(m.id)], background: cat.tint } as React.CSSProperties}
+      >
         <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#3a3836]">
           <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : L.tbd}</span>
           {m.isOnline && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-ink">{L.online}</span>}
         </div>
-        <p className="line-clamp-3 text-[19px] font-black sm:text-[26px] leading-[1.15] tracking-tight text-ink group-hover:underline">{m.title}</p>
+        <p className="line-clamp-3 text-[17px] font-black sm:text-[26px] leading-[1.15] tracking-tight text-ink group-hover:underline">{m.title}</p>
       </div>
       <p className="mx-0.5 mb-2.5 mt-3 flex items-center gap-1 text-[13px] text-muted">
         <Icon name={m.isOnline ? "screen" : "pin"} size={14} stroke={2} className="shrink-0" />
         <span className="min-w-0 truncate">{m.isOnline ? `${L.online} ${m.restaurant}` : m.restaurant}</span>
-        <span className="ml-auto max-w-[45%] shrink-0 truncate pl-2">{m.isOnline ? L.onlineAnywhere : m.area}</span>
+        <span className="ml-auto hidden max-w-[45%] shrink-0 truncate pl-2 sm:inline">{m.isOnline ? L.onlineAnywhere : m.area}</span>
       </p>
       <div className="mx-0.5 flex items-center gap-2">
         <Avatar name={m.host.nickname ?? "?"} url={m.host.avatarUrl} size={22} />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSession, findOrCreateUser, hashToken } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { afterLogin } from "@/lib/profile";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -13,5 +14,5 @@ export async function GET(req: Request) {
   await db.loginToken.delete({ where: { tokenHash: row.tokenHash } });
   const user = await findOrCreateUser({ email: row.email });
   await createSession(user.id);
-  return NextResponse.redirect(new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/meetups", req.url));
+  return NextResponse.redirect(new URL(afterLogin(user, next), req.url));
 }

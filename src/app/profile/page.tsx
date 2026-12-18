@@ -16,7 +16,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     <div>
       <h1 className="h-display mb-1 text-3xl font-bold">我的资料</h1>
       <p className="mb-5 text-sm text-muted">
-        {params.need ? "报名前需要先把资料填完整。" : ""}成局后同桌的人会看到你的卡片；报名阶段别人只看到你的年龄段和口味。
+        {params.need ? "第一次使用，先上传一张本人照片、把资料填完整。" : ""}成局后同桌的人会看到你的卡片；报名阶段别人只看到你的年龄段和口味。
       </p>
       <Notice params={params} />
       <form action={saveProfile} className="space-y-8">

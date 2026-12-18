@@ -43,11 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div className="lg:flex">
           <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-12 overflow-y-auto py-8 pl-9 pr-8 lg:flex">
             <div className="px-4">{logo}</div>
-            {user ? (
-              <SideNav labels={labels} />
-            ) : (
-              <Link href="/login" className="btn py-3 text-base">{L.login}</Link>
-            )}
+            <SideNav labels={labels} />
+            {!user && <Link href="/login" className="btn py-3 text-base">{L.login}</Link>}
             <div className="flex flex-col gap-5 px-4">
               <p className="text-xs leading-[1.9] text-muted">
                 {L.rules}
@@ -64,8 +61,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
           <div className="min-w-0 flex-1">
             <header className="sticky top-0 z-20 bg-white/95 backdrop-blur">
-              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] lg:gap-4 lg:pb-4 lg:pl-4 lg:pr-10 lg:pt-6">
-                <div className="lg:invisible">{logo}</div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] lg:gap-4 lg:pb-4 lg:pl-4 lg:pr-10 lg:pt-6">
+                {/* 手机版不放 logo，搜索框占满，留出呼吸感 */}
+                <div aria-hidden="true" className="hidden lg:block" />
                 <form action="/meetups" role="search" className="flex h-11 items-center gap-2.5 rounded-full bg-sesame px-4 text-muted">
                   <Icon name="search" size={18} stroke={2} />
                   <label htmlFor="q" className="sr-only">{L.search}</label>
@@ -88,12 +86,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </div>
               </div>
             </header>
-            <main className="px-4 pb-28 pt-2 lg:pb-12 lg:pl-4 lg:pr-10">
+            <main className="px-5 pb-28 pt-2 lg:pb-12 lg:pl-4 lg:pr-10">
               <Container>{children}</Container>
             </main>
           </div>
         </div>
-        {user && <BottomNav labels={labels} />}
+        <BottomNav labels={labels} />
       </body>
     </html>
   );
