@@ -85,16 +85,9 @@ export async function logout() {
 
 /* ---------------- F1–F3 资料与偏好 ---------------- */
 
-const pick = <T extends readonly string[]>(values: string[], allowed: T) =>
-  values.filter((v) => (allowed as readonly string[]).includes(v));
-
 export async function saveProfile(formData: FormData) {
   const user = await requireUser("/profile");
   const text = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
-  const num = (k: string) => {
-    const n = Number(formData.get(k));
-    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
-  };
   const tags = String(formData.get("tags") ?? "")
     .split(/[,，、\s]+/)
     .map((t) => t.trim())
@@ -103,10 +96,6 @@ export async function saveProfile(formData: FormData) {
   const ageRange = text("ageRange", 10);
   const avatarRaw = String(formData.get("avatarUrl") ?? "");
   const avatarUrl = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarRaw) && avatarRaw.length < 300_000 ? avatarRaw : avatarRaw ? undefined : null;
-  let budgetMin = num("budgetMin");
-  let budgetMax = num("budgetMax");
-  if (budgetMin && budgetMax && budgetMin > budgetMax) [budgetMin, budgetMax] = [budgetMax, budgetMin];
-
   const updated = await db.user.update({
     where: { id: user.id },
     data: {
@@ -117,19 +106,7 @@ export async function saveProfile(formData: FormData) {
       tags: toList(tags),
       school: text("school", 40),
       major: text("major", 40),
-      cuisines: toList(pick(formData.getAll("cuisines").map(String), CUISINES)),
-      dietary: text("dietary", 60),
-      favRestaurants: toList(
-        String(formData.get("favRestaurants") ?? "")
-          .split(/\n/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 10),
-      ),
-      areas: toList(pick(formData.getAll("areas").map(String), AREAS)),
-      maxDistanceKm: num("maxDistanceKm"),
-      budgetMin,
-      budgetMax,
+      // 菜系、区域、预算等偏好已从资料页去掉，保留数据库里原有的值不动
       emailNotify: formData.get("emailNotify") === "on",
     },
   });

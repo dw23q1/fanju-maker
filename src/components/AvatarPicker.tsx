@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Avatar } from "./ui";
 
 /** 选图后在浏览器里裁成 256×256 的 JPEG，直接存进数据库，不需要额外的文件存储。 */
-export function AvatarPicker({ name, initial }: { name: string; initial: string | null }) {
+export function AvatarPicker({ name, initial, large = false }: { name: string; initial: string | null; large?: boolean }) {
   // 只有自己上传的照片才算数，Google 带过来的头像要换成本人照片
   const [value, setValue] = useState(initial?.startsWith("data:image/") ? initial : "");
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +25,22 @@ export function AvatarPicker({ name, initial }: { name: string; initial: string 
     }
   }
 
+  const input = <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />;
+  if (large) {
+    // 资料页大号版：整张头像就是上传按钮
+    return (
+      <div className="flex flex-col items-center text-center">
+        <input type="hidden" name="avatarUrl" value={value} />
+        <label className="group relative block cursor-pointer overflow-hidden rounded-full">
+          <Avatar name={name || "?"} url={value || null} size={168} />
+          <span className="absolute inset-x-0 bottom-0 bg-ink/55 pb-4 pt-2 text-sm font-bold text-white">{value ? "换一张" : "上传本人照片"}</span>
+          {input}
+        </label>
+        {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+        <p className="mt-3 max-w-[220px] text-sm leading-relaxed text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-3">
       <Avatar name={name || "?"} url={value || null} size={64} />
@@ -32,7 +48,7 @@ export function AvatarPicker({ name, initial }: { name: string; initial: string 
         <input type="hidden" name="avatarUrl" value={value} />
         <label className="btn-ghost cursor-pointer">
           {value ? "换一张" : "上传本人照片"}
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+          {input}
         </label>
         {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
         <p className="mt-1 text-xs text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>

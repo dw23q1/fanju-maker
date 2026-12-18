@@ -75,7 +75,7 @@ export function BottomNav({ labels }: { labels: Labels }) {
 export function Container({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const wide = pathname === "/meetups";
-  return <div className={wide ? "w-full" : "mx-auto w-full max-w-3xl"}>{children}</div>;
+  return <div className={wide ? "w-full" : pathname === "/profile" ? "mx-auto w-full max-w-4xl" : "mx-auto w-full max-w-3xl"}>{children}</div>;
 }
 
 /** 左下角的中文 / EN 切换：只切界面文字和对应的广场。 */
