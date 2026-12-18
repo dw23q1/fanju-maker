@@ -51,3 +51,22 @@ body {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+
+/* 登录弹窗：背景变暗、轻微模糊，弹窗淡入 */
+.login-dialog[open] {
+  animation: login-in 180ms ease-out;
+}
+.login-dialog::backdrop {
+  background: rgb(28 27 26 / 0.45);
+  backdrop-filter: blur(2px);
+  animation: login-fade 180ms ease-out;
+}
+@keyframes login-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes login-fade {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-dialog[open], .login-dialog::backdrop { animation: none; }
+}

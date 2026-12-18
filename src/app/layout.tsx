@@ -3,11 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BottomNav, Container, LangSwitch, SideNav } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
+import { LoginModal } from "@/components/LoginModal";
+import { LogoMark } from "@/components/Logo";
 import { Avatar } from "@/components/ui";
-import { getCurrentUser } from "@/lib/auth";
+import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n";
 import { t } from "@/lib/lang";
+import { oauthEnabled } from "@/lib/oauth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,6 +23,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [user, lang] = await Promise.all([getCurrentUser(), getLang()]);
   const L = t(lang);
+  const oauth = oauthEnabled();
   // 铃铛上的小红点：有人邀请你参加还没开始的局
   const invited = user
     ? await db.meetupInvite.count({
@@ -31,9 +35,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     : 0;
   const labels = { home: L.home, post: L.post, me: L.me, mainNav: L.mainNav, language: L.language };
   const logo = (
-    <Link href={user ? "/meetups" : "/"} className="flex items-baseline gap-1">
-      <span className="text-[28px] font-black leading-none tracking-tight text-accent">有局</span>
-      <span className="text-[13px] text-muted">{L.city}</span>
+    <Link href="/meetups" className="flex items-end gap-1">
+      <LogoMark height={30} className="text-accent" />
+      <span className="pb-px text-[13px] leading-none text-muted">{L.city}</span>
     </Link>
   );
 
@@ -44,7 +48,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-12 overflow-y-auto py-8 pl-9 pr-8 lg:flex">
             <div className="px-4">{logo}</div>
             <SideNav labels={labels} />
-            {!user && <Link href="/login" className="btn py-3 text-base">{L.login}</Link>}
             <div className="flex flex-col gap-5 px-4">
               <p className="text-xs leading-[1.9] text-muted">
                 {L.rules}
@@ -81,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       </Link>
                     </>
                   ) : (
-                    <Link href="/login" className="btn-ghost">{L.login}</Link>
+                    <Link href="/login" className="btn px-5">{L.login}</Link>
                   )}
                 </div>
               </div>
@@ -92,6 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </div>
         <BottomNav labels={labels} />
+        {!user && <LoginModal lang={lang} google={oauth.google} apple={oauth.apple} dev={devLoginEnabled()} />}
       </body>
     </html>
   );

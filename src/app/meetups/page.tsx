@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { demoCards } from "@/lib/demo";
 import { getLang } from "@/lib/i18n";
 import { parseList } from "@/lib/json";
 import { t, visibleIn } from "@/lib/lang";
@@ -73,6 +74,15 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     .filter((m) => !hardFilter || tab !== "nearby" || myAreas.length === 0 || myAreas.includes(m.area))
     .sort((a, b) => (tab === "nearby" ? score(b) - score(a) : 0) || (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity));
 
+  // 广场完全没有真实帖子时（刚上线），放示例卡片，标“示例”
+  const anyReal = feed.length || q ? 1 : await db.meetup.count({ where: { cancelled: false, isPublic: true, OR: [{ startsAt: null }, { startsAt: { gt: now } }] } });
+  const demos =
+    !anyReal
+      ? demoCards(now)
+          .filter((m) => visibleIn(lang, m))
+          .filter((m) => (tab === "nearby" ? !m.isOnline : tab === "online" ? m.isOnline : m.category === tab))
+      : [];
+
   // “线上”相对没那么重要，放在最后（Daniel 2026-12-18）
   const tabs: { key: Tab; label: string }[] = [
     { key: "nearby", label: L.nearby },
@@ -123,6 +133,18 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
             <ActivityCard key={m.id} lang={lang} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
           ))}
         </div>
+      ) : demos.length ? (
+        <>
+          <p className="mb-5 text-sm text-muted">
+            {L.demoNote}{" "}
+            <Link href="/meetups/new" className="font-bold text-chili underline underline-offset-4">{L.emptyCta}</Link>
+          </p>
+          <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
+            {demos.map((m) => (
+              <ActivityCard key={m.id} lang={lang} m={m} demo />
+            ))}
+          </div>
+        </>
       ) : (
         <p className="rounded-2xl border border-dashed border-line px-4 py-12 text-center text-sm text-muted">
           {L.empty}{" "}
