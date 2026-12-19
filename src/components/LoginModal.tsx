@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { devLogin, emailLogin } from "@/app/actions";
 import type { Lang } from "@/lib/lang";
-import { LogoMark } from "./Logo";
+import { Wordmark } from "./Logo";
 import { SubmitButton } from "./SubmitButton";
 
 // 访客点这些地方时不跳页面，而是弹出登录框（像小红书那样，背景变暗）
@@ -74,7 +74,7 @@ export function LoginModal({ lang, google, apple, dev }: { lang: Lang; google: b
         <button type="button" onClick={close} aria-label={C.close} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted hover:bg-sesame hover:text-ink">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
-        <LogoMark height={34} className="mx-auto text-accent" />
+        <Wordmark lang={lang} height={34} className="mx-auto text-accent" />
         <h2 id="login-title" className="mt-5 text-xl font-black">{C.title}</h2>
         <p className="mt-1.5 text-sm text-muted">{C.sub}</p>
 

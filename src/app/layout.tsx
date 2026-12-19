@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { BottomNav, Container, LangSwitch, SideNav } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { LoginModal } from "@/components/LoginModal";
-import { LogoMark } from "@/components/Logo";
+import { Wordmark } from "@/components/Logo";
 import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n";
@@ -12,10 +12,11 @@ import { t } from "@/lib/lang";
 import { oauthEnabled } from "@/lib/oauth";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "有局 · 悉尼",
-  description: "吃饭、学习、运动、出去玩，在悉尼凑一个局；结束后互相想再见，就成了搭子。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getLang()) === "en"
+    ? { title: "Upfor · Sydney", description: "Food, study, sport, day trips: find people in Sydney who are up for it." }
+    : { title: "有局 · 悉尼", description: "吃饭、学习、运动、出去玩，在悉尼凑一个局；结束后互相想再见，就成了搭子。" };
+}
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
@@ -28,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const labels = { home: L.home, post: L.post, me: L.me, mainNav: L.mainNav, language: L.language };
   const logo = (
     <Link href="/meetups" className="flex items-end gap-1">
-      <LogoMark height={30} className="text-accent" />
+      <Wordmark lang={lang} height={30} className="text-accent" />
       <span className="pb-px text-[13px] leading-none text-muted">{L.city}</span>
     </Link>
   );
