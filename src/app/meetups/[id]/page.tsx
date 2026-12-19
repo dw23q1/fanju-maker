@@ -15,6 +15,7 @@ import {
   vote,
 } from "@/app/actions";
 import { CopyLink } from "@/components/CopyLink";
+import { DemoDetail } from "@/components/DemoDetail";
 import { MemberCard, type CardMember } from "@/components/MemberCard";
 import { SlotGrid } from "@/components/SlotGrid";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -42,6 +43,7 @@ export default async function MeetupPage({
   const { id } = await params;
   const sp = await searchParams;
   const token = sp.t ?? null;
+  if (id.startsWith("demo-")) return <DemoDetail id={id} lang={await getLang()} />;
   const [m, user, lang] = await Promise.all([loadMeetup(id), getCurrentUser(), getLang()]);
   const T = DETAIL[lang];
   if (!m || !canSee(m, user?.id ?? null, token)) notFound();

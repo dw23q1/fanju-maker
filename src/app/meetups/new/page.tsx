@@ -29,7 +29,7 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
       <Notice params={params} />
       <NewMeetupForm
         categories={CATEGORIES}
-        defaultCategory={again?.category}
+        defaultCategory={again?.category ?? (CATEGORIES.some((c) => c.key === one("cat")) ? one("cat") : undefined)}
         friends={friends.map((f) => ({ ...f, nickname: f.nickname ?? "饭友" }))}
         preselected={preselected}
         defaultPrivate={Boolean(preselected.length || again || params.private)}

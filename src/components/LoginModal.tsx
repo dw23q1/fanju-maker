@@ -7,7 +7,7 @@ import { LogoMark } from "./Logo";
 import { SubmitButton } from "./SubmitButton";
 
 // 访客点这些地方时不跳页面，而是弹出登录框（像小红书那样，背景变暗）
-const GATED = [/^\/login(\?|$)/, /^\/meetups\/new/, /^\/meetups\/[^/?#]+/, /^\/me(\/|\?|#|$)/, /^\/profile/, /^\/friends/, /^\/match/];
+const GATED = [/^\/login(\?|$)/, /^\/meetups\/new/, /^\/meetups\/(?!demo-)[^/?#]+/, /^\/me(\/|\?|#|$)/, /^\/profile/, /^\/friends/, /^\/match/];
 
 const COPY = {
   zh: {

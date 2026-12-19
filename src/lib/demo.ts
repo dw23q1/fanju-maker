@@ -1,6 +1,6 @@
 import type { CardItem } from "@/components/ActivityCard";
 
-// 广场还没有真实帖子时显示的示例，页面上会标“示例”，点进去是发起页
+// 广场还没有真实帖子时显示的示例，页面上会标“示例”，点进去是示例详情页（DemoDetail）
 type Demo = Omit<CardItem, "startsAt" | "host" | "people"> & { inDays: number; hour: number; host: string; people: string[] };
 
 const raw: Demo[] = [

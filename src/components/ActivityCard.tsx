@@ -44,7 +44,7 @@ export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, cl
   const shown = m.people.slice(0, 4);
   const more = m.people.length - shown.length;
   return (
-    <Link href={demo ? "/meetups/new" : `/meetups/${m.id}`} className={`group block break-inside-avoid ${className}`}>
+    <Link href={`/meetups/${m.id}`} className={`group block break-inside-avoid ${className}`}>
       <div
         className="cover flex aspect-[var(--ratio-m)] flex-col justify-between rounded-2xl p-4 sm:aspect-[var(--ratio)]"
         style={{ "--ratio": ratio ?? RATIOS[indexOf(m.id)], "--ratio-m": ratio ?? MOBILE_RATIOS[indexOf(m.id)], background: cat.tint } as React.CSSProperties}
