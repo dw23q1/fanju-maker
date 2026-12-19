@@ -26,7 +26,7 @@ const MOBILE_RATIOS = ["4 / 5", "3 / 4", "2 / 3"];
 const indexOf = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % RATIOS.length;
 
 /** 广场卡片：封面写做什么，下面写在哪、谁发起、谁已经来了（头像叠在一起）。没有照片时用分类色 + 大字自动生成封面。 */
-export function ActivityCard({ m, lang, demo = false }: { m: CardItem; lang: Lang; demo?: boolean }) {
+export function ActivityCard({ m, lang, demo = false, mine }: { m: CardItem; lang: Lang; demo?: boolean; mine?: "host" | "member" }) {
   const L = t(lang);
   const cat = categoryOf(m.category);
   const shown = m.people.slice(0, 4);
@@ -41,6 +41,7 @@ export function ActivityCard({ m, lang, demo = false }: { m: CardItem; lang: Lan
           <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : L.tbd}</span>
           <span className="flex shrink-0 gap-1.5 whitespace-nowrap">
             {m.isOnline && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-ink">{L.online}</span>}
+            {mine && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-white">{mine === "host" ? L.mine : L.joinedBadge}</span>}
             {demo && <span className="rounded-full bg-white/60 px-2.5 py-0.5 text-xs text-[#3a3836]">{L.demo}</span>}
           </span>
         </div>

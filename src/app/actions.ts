@@ -17,7 +17,7 @@ import {
   requireProfile,
   requireUser,
 } from "@/lib/auth";
-import { AGE_RANGES, AREAS, CATEGORIES, CUISINES, MAX_SIZE_RANGE, MIN_TO_DEPART, ONLINE_AREA, THEMES } from "@/lib/constants";
+import { AGE_RANGES, AREAS, CATEGORIES, MAX_SIZE_RANGE, MIN_TO_DEPART, ONLINE_AREA } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
 import { active, canSee, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
@@ -27,6 +27,7 @@ import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
+import { areaFromAddress } from "@/lib/places";
 import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
@@ -127,15 +128,15 @@ export async function createMeetup(formData: FormData) {
   };
   const title = s("title", 40);
   const isOnline = s("isOnline", 2) === "1";
-  const restaurant = s("restaurant", 60);
-  const address = isOnline ? ONLINE_AREA : s("address", 120);
-  const area = isOnline ? ONLINE_AREA : s("area", 40);
+  // 线下：优先用 Google 地图选中的地点；没选（或没配置地图）就用输入的文字，区域从地址里猜
+  const typed = s("address", 160);
+  const placeAddress = s("placeAddress", 160);
+  const address = isOnline ? ONLINE_AREA : placeAddress || typed;
+  const restaurant = isOnline ? s("restaurant", 60) : (s("placeName", 60) || typed.split(",")[0].trim()).slice(0, 60);
+  const area = isOnline ? ONLINE_AREA : s("placeArea", 40) || areaFromAddress(address);
   const categoryRaw = s("category", 20);
   const category = CATEGORIES.some((c) => c.key === categoryRaw) ? categoryRaw : "OTHER";
-  if (!title || !restaurant || !address) fail("/meetups/new", isOnline ? "标题和平台都要填" : "标题、地点和地址都要填");
-  if (!isOnline && !(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
-  const theme = s("theme", 20);
-  const cuisine = s("cuisine", 20);
+  if (!title || !restaurant || !address) fail("/meetups/new", isOnline ? "标题和平台都要填" : "标题和地址都要填");
   // 人数上限可不填 = 不限
   const rawMax = n("maxSize");
   const maxSize = rawMax ? Math.min(MAX_SIZE_RANGE[1], Math.max(MAX_SIZE_RANGE[0], rawMax)) : null;
@@ -165,13 +166,9 @@ export async function createMeetup(formData: FormData) {
       title,
       category,
       isOnline,
-      theme: (THEMES as readonly string[]).includes(theme) ? theme : null,
-      cuisine: category === "FOOD" && (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
       restaurant,
       address,
       area,
-      budgetMin: n("budgetMin"),
-      budgetMax: n("budgetMax"),
       maxSize,
       minSize: MIN_TO_DEPART,
       startsAt,

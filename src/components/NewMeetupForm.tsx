@@ -3,22 +3,18 @@
 import { useState } from "react";
 import { createMeetup } from "@/app/actions";
 import { SubmitButton } from "./SubmitButton";
+import { AddressInput } from "./AddressInput";
 import { Avatar } from "./ui";
 
 type Props = {
   categories: readonly { key: string; zh: string }[];
   defaultCategory?: string;
-  areas: readonly string[];
-  cuisines: readonly string[];
-  themes: readonly string[];
   friends: { id: string; nickname: string; avatarUrl: string | null }[];
   preselected: string[];
   defaultPrivate: boolean;
-  defaultArea?: string;
   defaultTitle?: string;
   defaultRestaurant?: string;
   defaultAddress?: string;
-  defaultCuisine?: string;
 };
 
 export function NewMeetupForm(p: Props) {
@@ -27,7 +23,6 @@ export function NewMeetupForm(p: Props) {
   const [isPublic, setIsPublic] = useState(!p.defaultPrivate);
   const [category, setCategory] = useState(p.defaultCategory ?? "FOOD");
   const [online, setOnline] = useState(false);
-  const isFood = category === "FOOD";
 
   return (
     <form action={createMeetup} className="space-y-6">
@@ -72,60 +67,14 @@ export function NewMeetupForm(p: Props) {
             <p className="mt-1 text-xs text-muted">会议链接请在活动页的留言板里发给已报名的人。</p>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="restaurant">{isFood ? "餐厅" : "地点"}</label>
-              <input id="restaurant" name="restaurant" required maxLength={60} defaultValue={p.defaultRestaurant} placeholder={isFood ? undefined : "如 Fisher Library / Bondi Beach"} className="field" />
-            </div>
-            <div>
-              <label className="label" htmlFor="address">地址</label>
-              <input id="address" name="address" required maxLength={120} defaultValue={p.defaultAddress} placeholder="只能是公共场所，不能是私人住址" className="field" />
-            </div>
-          </div>
+          <AddressInput defaultName={p.defaultRestaurant} defaultAddress={p.defaultAddress} />
         )}
-        <div className="grid gap-4 sm:grid-cols-3">
-          {!online && (
-            <div>
-              <label className="label" htmlFor="area">区域</label>
-              <select id="area" name="area" required defaultValue={p.defaultArea ?? ""} className="field">
-                <option value="" disabled>请选择</option>
-                {p.areas.map((a) => <option key={a}>{a}</option>)}
-              </select>
-            </div>
-          )}
-          {isFood && (
-            <div>
-              <label className="label" htmlFor="cuisine">菜系</label>
-              <select id="cuisine" name="cuisine" defaultValue={p.defaultCuisine ?? ""} className="field">
-                <option value="">不限</option>
-                {p.cuisines.map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </div>
-          )}
-          <div>
-            <label className="label" htmlFor="theme">主题</label>
-            <select id="theme" name="theme" defaultValue="" className="field">
-              <option value="">无</option>
-              {p.themes.map((t) => <option key={t}>{t}</option>)}
-            </select>
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label className="label" htmlFor="budgetMin">人均花费 $ 起</label>
-            <input id="budgetMin" name="budgetMin" type="number" min={0} className="field" />
-          </div>
-          <div>
-            <label className="label" htmlFor="budgetMax">人均花费 $ 至</label>
-            <input id="budgetMax" name="budgetMax" type="number" min={0} className="field" />
-          </div>
-          <div>
-            <label className="label" htmlFor="maxSize">人数上限</label>
-            <select id="maxSize" name="maxSize" defaultValue="" className="field">
-              <option value="">不限</option>
-              {[2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map((n) => <option key={n} value={n}>{n} 人</option>)}
-            </select>
-          </div>
+        <div className="sm:w-1/3">
+          <label className="label" htmlFor="maxSize">人数上限</label>
+          <select id="maxSize" name="maxSize" defaultValue="" className="field">
+            <option value="">不限</option>
+            {[2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map((n) => <option key={n} value={n}>{n} 人</option>)}
+          </select>
         </div>
         <p className="text-xs text-muted">人够了随时可以发车；不手动发车的话，开始前 2 小时自动发车。有花费默认 AA。</p>
       </fieldset>

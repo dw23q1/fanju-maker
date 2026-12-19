@@ -40,7 +40,6 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     where: {
       cancelled: false,
       isPublic: true,
-      ...(user ? { members: { none: { userId: user.id, cancelledAt: null } } } : {}),
       // 发车后不再出现在广场：手动发车过的、或离开始不到 2 小时的都不显示
       departedAt: null,
       OR: [{ startsAt: null }, { startsAt: { gt: new Date(now.getTime() + AUTO_DEPART_HOURS * 3600000) } }],
@@ -71,18 +70,21 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     (m.cuisine && myCuisines.includes(m.cuisine) ? 2 : 0) +
     (user && budgetOverlap({ min: user.budgetMin, max: user.budgetMax }, { min: m.budgetMin, max: m.budgetMax }) ? 2 : 0);
 
+  const mineOf = (m: (typeof open)[number]) =>
+    !user ? undefined : m.hostId === user.id ? ("host" as const) : m.members.some((x) => x.userId === user.id) ? ("member" as const) : undefined;
+
   // 没登录的访客看不到真人照片，只看到昵称首字头像
   const feed = open
     .filter((m) => visibleIn(lang, m))
-    .filter((m) => m.maxSize == null || m.members.length < m.maxSize)
+    // 自己发起或已加入的也留在广场上（带标记），不然发完局首页看不到（Daniel 2026-12-19）
+    .filter((m) => mineOf(m) || m.maxSize == null || m.members.length < m.maxSize)
     .filter((m) => !m.members.some((x) => avoid.has(x.userId)))
     .filter((m) => !hardFilter || tab !== "nearby" || myAreas.length === 0 || myAreas.includes(m.area))
     .sort((a, b) => (tab === "nearby" ? score(b) - score(a) : 0) || (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity));
 
-  // 广场完全没有真实帖子时（刚上线），放示例卡片，标“示例”
-  const anyReal = feed.length || q ? 1 : await db.meetup.count({ where: { cancelled: false, isPublic: true, OR: [{ startsAt: null }, { startsAt: { gt: now } }] } });
+  // 刚上线真实帖子少：不足 6 条时，在真实帖子后面补示例卡片（标“示例”）；搜索时不补
   const demos =
-    !anyReal
+    !q && feed.length < 6
       ? demoCards(now)
           .filter((m) => visibleIn(lang, m))
           .filter((m) => (tab === "nearby" ? !m.isOnline : tab === "online" ? m.isOnline : m.category === tab))
@@ -120,14 +122,11 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
           </p>
         )}
 
-        {feed.length ? (
+        {feed.length || demos.length ? (
           <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
             {feed.map((m) => (
-              <ActivityCard key={m.id} lang={lang} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
+              <ActivityCard key={m.id} lang={lang} mine={mineOf(m)} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
             ))}
-          </div>
-        ) : demos.length ? (
-          <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
             {demos.map((m) => (
               <ActivityCard key={m.id} lang={lang} m={m} demo />
             ))}

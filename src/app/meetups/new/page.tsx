@@ -1,9 +1,8 @@
 import { NewMeetupForm } from "@/components/NewMeetupForm";
 import { Notice } from "@/components/ui";
 import { requireProfile } from "@/lib/auth";
-import { AREAS, CATEGORIES, CUISINES, THEMES } from "@/lib/constants";
+import { CATEGORIES } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { parseList } from "@/lib/json";
 import { getFriendIds } from "@/lib/social";
 
 export default async function NewMeetupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -31,17 +30,12 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
       <NewMeetupForm
         categories={CATEGORIES}
         defaultCategory={again?.category}
-        areas={AREAS}
-        cuisines={CUISINES}
-        themes={THEMES}
         friends={friends.map((f) => ({ ...f, nickname: f.nickname ?? "饭友" }))}
         preselected={preselected}
         defaultPrivate={Boolean(preselected.length || again || params.private)}
-        defaultArea={again?.area ?? parseList(user.areas)[0]}
         defaultTitle={again ? `${again.title}（再聚）` : undefined}
         defaultRestaurant={again?.restaurant}
         defaultAddress={again?.address}
-        defaultCuisine={again?.cuisine ?? undefined}
       />
     </div>
   );
