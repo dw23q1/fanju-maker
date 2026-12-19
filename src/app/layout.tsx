@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <p className="text-xs leading-[1.9] text-muted">
                 {L.rules}
                 <br />
-                {L.privacy}
+                <Link href="/privacy" className="hover:text-ink">{L.privacy}</Link>
                 <br />
                 {L.feedback}
               </p>

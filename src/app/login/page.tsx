@@ -36,6 +36,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </form>
         </div>
       </details>
+      <p className="mt-4 text-center text-xs text-muted">
+        登录即表示你同意我们的<a href="/privacy" className="underline">隐私政策</a>
+      </p>
       {devLoginEnabled() && (
         <form action={devLogin} className="mt-8 rounded-2xl border border-dashed border-chili/40 p-4">
           <p className="mb-2 text-xs font-semibold text-chili">开发模式：输入任意邮箱直接登录（上线前关闭 ENABLE_DEV_LOGIN）</p>
