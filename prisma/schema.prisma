@@ -91,6 +91,8 @@ model Meetup {
   minSize    Int       @default(4)
   maxSize    Int? // 人数上限，可不填 = 不限
   startsAt   DateTime? // 投票未定时为空
+  coverAt    DateTime? // 有封面图时 = 上传时间（图片本身在 MeetupCover，避免列表查询带上大字段）
+  cover      MeetupCover?
   flexSlots  String? // “人齐再定”：发起人方便的每周时段 JSON，如 ["0-2","4-2"]（周一=0，上午0/下午1/晚上2）
   note       String?
 
@@ -258,4 +260,11 @@ model Notification {
   readAt    DateTime?
 
   @@index([userId, createdAt])
+}
+
+/// 帖子封面图（浏览器里压缩好的 JPEG data URL），单独一张表，列表查询不会带上
+model MeetupCover {
+  meetupId String @id
+  meetup   Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  data     String
 }

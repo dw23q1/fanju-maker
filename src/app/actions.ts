@@ -172,6 +172,8 @@ export async function createMeetup(formData: FormData) {
   const invitees = formData.getAll("invite").map(String).filter((id) => friendIds.has(id));
   const isPublic = formData.get("isPublic") === "on";
 
+  const coverRaw = String(formData.get("cover") ?? "");
+  const cover = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(coverRaw) && coverRaw.length < 800_000 ? coverRaw : null;
   const meetup = await db.meetup.create({
     data: {
       hostId: user.id,
@@ -190,6 +192,8 @@ export async function createMeetup(formData: FormData) {
       members: { create: { userId: user.id, confirmedAt: new Date(), slots: flexSlots.length ? JSON.stringify(flexSlots) : null } },
       invites: { create: invitees.map((userId) => ({ userId })) },
       pollOptions: { create: options.map((d) => ({ startsAt: d })) },
+      // 封面图（选填）：只收浏览器压缩好的 JPEG，单独存一张表
+      ...(cover ? { coverAt: new Date(), cover: { create: { data: cover } } } : {}),
     },
   });
   await notifyInvited(meetup.id, invitees);

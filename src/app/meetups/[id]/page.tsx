@@ -119,12 +119,14 @@ export default async function MeetupPage({
       {/* 电脑版左图右文（参考小红书笔记页），手机版上下排 */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <div className="flex aspect-[4/3] w-full flex-col justify-between rounded-3xl p-6 sm:aspect-[4/5] sm:p-10 lg:aspect-auto lg:h-[min(calc(100dvh-140px),760px)]" style={{ background: cat.tint }}>
-            <div className="flex items-center justify-between text-sm font-medium text-[#3a3836]">
+          <div className="flex aspect-[4/3] w-full flex-col justify-between rounded-3xl p-6 sm:aspect-[4/5] sm:p-10 lg:aspect-auto lg:h-[min(calc(100dvh-140px),760px)]"
+            style={{ background: m.coverAt ? `linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 25%, rgba(0,0,0,0) 50%, rgba(0,0,0,.6) 100%), center / cover no-repeat url("/api/cover/${m.id}?v=${m.coverAt.getTime()}"), ${cat.tint}` : cat.tint }}
+          >
+            <div className={`flex items-center justify-between text-sm font-medium ${m.coverAt ? "text-white" : "text-[#3a3836]"}`}>
               <span>{cat[lang]}</span>
               {m.isOnline && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink">{T.online}</span>}
             </div>
-            <p className="text-[28px] font-black leading-[1.12] tracking-tight text-ink sm:text-[52px]">{m.title}</p>
+            <p className={`text-[28px] font-black leading-[1.12] tracking-tight sm:text-[52px] ${m.coverAt ? "text-white" : "text-ink"}`}>{m.title}</p>
           </div>
         </div>
 

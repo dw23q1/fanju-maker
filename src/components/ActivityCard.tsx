@@ -17,6 +17,10 @@ export type CardItem = {
   startsAt: Date | null;
   /** “人齐再定”的局：发起人方便的时段 JSON */
   flexSlots?: string | null;
+  /** 有封面图时 = 上传时间 */
+  coverAt?: Date | null;
+  /** 直接给图片地址（发起页的实时预览用） */
+  coverSrc?: string | null;
   host: { nickname: string | null; avatarUrl: string | null };
   // 已加入的人（含贴主），按加入顺序
   people: { nickname: string | null; avatarUrl: string | null }[];
@@ -43,13 +47,14 @@ export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, cl
   const cat = categoryOf(m.category);
   const shown = m.people.slice(0, 4);
   const more = m.people.length - shown.length;
+  const cover = m.coverSrc ?? (m.coverAt ? `/api/cover/${m.id}?v=${new Date(m.coverAt).getTime()}` : null);
   return (
     <Link href={`/meetups/${m.id}`} className={`group block break-inside-avoid ${className}`}>
       <div
         className="cover flex aspect-[var(--ratio-m)] flex-col justify-between rounded-2xl p-4 sm:aspect-[var(--ratio)]"
-        style={{ "--ratio": ratio ?? RATIOS[indexOf(m.id)], "--ratio-m": ratio ?? MOBILE_RATIOS[indexOf(m.id)], background: cat.tint } as React.CSSProperties}
+        style={{ "--ratio": ratio ?? RATIOS[indexOf(m.id)], "--ratio-m": ratio ?? MOBILE_RATIOS[indexOf(m.id)], background: cover ? `linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 45%, rgba(0,0,0,.62) 100%), center / cover no-repeat url("${cover}"), ${cat.tint}` : cat.tint } as React.CSSProperties}
       >
-        <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#3a3836]">
+        <div className={`flex items-center justify-between gap-2 text-[13px] font-medium ${cover ? "text-white" : "text-[#3a3836]"}`}>
           <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : m.flexSlots ? slotSummary(parseSlots(m.flexSlots), lang) : L.tbd}</span>
           <span className="flex shrink-0 gap-1.5 whitespace-nowrap">
             {m.isOnline && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-ink">{L.online}</span>}
@@ -57,7 +62,7 @@ export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, cl
             {demo && <span className="rounded-full bg-white/60 px-2.5 py-0.5 text-xs text-[#3a3836]">{L.demo}</span>}
           </span>
         </div>
-        <p style={titleSize ? { fontSize: titleSize } : undefined} className="line-clamp-3 text-[17px] font-black sm:text-[26px] leading-[1.15] tracking-tight text-ink group-hover:underline">{m.title}</p>
+        <p style={titleSize ? { fontSize: titleSize } : undefined} className={`line-clamp-3 text-[17px] font-black leading-[1.15] tracking-tight group-hover:underline sm:text-[26px] ${cover ? "text-white" : "text-ink"}`}>{m.title}</p>
       </div>
       <p className="mx-0.5 mb-2.5 mt-3 flex items-center gap-1 text-[13px] text-muted">
         <Icon name={m.isOnline ? "screen" : "pin"} size={14} stroke={2} className="shrink-0" />

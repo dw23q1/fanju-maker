@@ -6,6 +6,9 @@ import { SubmitButton } from "./SubmitButton";
 import { AddressInput } from "./AddressInput";
 import { DayCircles } from "./DayCircles";
 import { Avatar } from "./ui";
+import { CoverPicker } from "./CoverPicker";
+import { parseLocal } from "@/lib/time";
+import { ActivityCard } from "./ActivityCard";
 
 type Props = {
   lang: "zh" | "en";
@@ -20,6 +23,7 @@ type Props = {
   /** 资料里“常有空的时间”，人齐再定时默认点亮 */
   prefDays: number[];
   prefBands: number[];
+  me: { nickname: string | null; avatarUrl: string | null };
 };
 
 const COPY = {
@@ -55,6 +59,9 @@ const COPY = {
     note: "补充说明（选填）",
     notePh: "已订 6 人位 / 新手也欢迎 / 结束后可以去喝奶茶",
     submit: "发起",
+    preview: "广场上的样子",
+    previewTitle: "你的标题",
+    previewPlace: "地点",
   },
   en: {
     what: "What and where",
@@ -88,6 +95,9 @@ const COPY = {
     note: "Notes (optional)",
     notePh: "Table for 6 booked / beginners welcome / bubble tea after",
     submit: "Post",
+    preview: "How it looks in the feed",
+    previewTitle: "Your title",
+    previewPlace: "Place",
   },
 };
 
@@ -98,9 +108,51 @@ export function NewMeetupForm(p: Props) {
   const [isPublic, setIsPublic] = useState(!p.defaultPrivate);
   const [category, setCategory] = useState(p.defaultCategory ?? "FOOD");
   const [online, setOnline] = useState(false);
+  const [cover, setCover] = useState("");
+  const [title, setTitle] = useState(p.defaultTitle ?? "");
+  const [place, setPlace] = useState(p.defaultRestaurant ?? "");
+  const cross = (days: number[], bands: number[]) => JSON.stringify(days.flatMap((d) => bands.map((b) => `${d}-${b}`)));
+  const [slotsJson, setSlotsJson] = useState(cross(p.prefDays, p.prefBands));
+  const [startsAt, setStartsAt] = useState("");
 
   return (
-    <form action={createMeetup} className="space-y-6">
+    <form
+      action={createMeetup}
+      className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start"
+      onChange={(e) => {
+        const el = e.target as unknown as HTMLInputElement;
+        if (el.name === "address" || el.name === "restaurant") setPlace(el.value.split(",")[0].trim());
+        if (el.name === "startsAt") setStartsAt(el.value);
+        if (el.name === "day" || el.name === "band") {
+          const fd = new FormData(e.currentTarget);
+          setSlotsJson(cross(fd.getAll("day").map(Number), fd.getAll("band").map(Number)));
+        }
+      }}
+    >
+      <aside className="order-last hidden lg:sticky lg:top-24 lg:block">
+        <p className="mb-3 text-sm font-bold text-muted">{C.preview}</p>
+        <div className="pointer-events-none mx-auto max-w-[220px] select-none lg:max-w-[280px]" aria-hidden>
+          <ActivityCard
+            lang={p.lang}
+            className=""
+            ratio="4 / 5"
+            m={{
+              id: "preview",
+              title: title || C.previewTitle,
+              category,
+              isOnline: online,
+              restaurant: place || C.previewPlace,
+              area: "",
+              startsAt: timeMode === "fixed" && startsAt ? parseLocal(startsAt) : null,
+              flexSlots: timeMode === "flex" ? slotsJson : null,
+              coverSrc: cover || null,
+              host: p.me,
+              people: [p.me],
+            }}
+          />
+        </div>
+      </aside>
+      <div className="space-y-6">
       <fieldset className="card space-y-4">
         <legend className="px-1 text-sm font-bold text-chili">{C.what}</legend>
         <div>
@@ -120,9 +172,10 @@ export function NewMeetupForm(p: Props) {
             ))}
           </div>
         </div>
+        <CoverPicker lang={p.lang} value={cover} onChange={setCover} />
         <div>
           <label className="label" htmlFor="title">{C.title}</label>
-          <input id="title" name="title" required maxLength={40} defaultValue={p.defaultTitle} placeholder={C.titlePh} className="field" />
+          <input id="title" name="title" required maxLength={40} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={C.titlePh} className="field" />
           <p className="mt-1 text-xs text-muted">{C.titleHint}</p>
         </div>
         <div>
@@ -213,6 +266,7 @@ export function NewMeetupForm(p: Props) {
       </div>
 
       <SubmitButton className="btn w-full py-3">{C.submit}</SubmitButton>
+      </div>
     </form>
   );
 }

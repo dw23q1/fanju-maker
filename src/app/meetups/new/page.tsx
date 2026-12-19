@@ -36,6 +36,7 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
       <Notice params={params} />
       <NewMeetupForm
         lang={lang}
+        me={{ nickname: user.nickname, avatarUrl: user.avatarUrl }}
         prefDays={daysOf(pref)}
         prefBands={bandsOf(pref)}
         categories={CATEGORIES}
