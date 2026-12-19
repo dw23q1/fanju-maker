@@ -26,7 +26,9 @@ import { db } from "@/lib/db";
 import { parseList } from "@/lib/json";
 import { active, canSee, canSeeCards, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
 import { isProfileComplete } from "@/lib/profile";
-import { commonGround, hasStarted, PHASE_LABEL } from "@/lib/rules";
+import { commonGround, hasStarted, phaseLabel } from "@/lib/rules";
+import { DETAIL } from "@/lib/detailText";
+import { getLang } from "@/lib/i18n";
 import { parseSlots, slotCounts, slotOf, slotSummary, suggestTimes } from "@/lib/slots";
 import { formatCardTime, formatTime, parseLocal } from "@/lib/time";
 
@@ -40,7 +42,8 @@ export default async function MeetupPage({
   const { id } = await params;
   const sp = await searchParams;
   const token = sp.t ?? null;
-  const [m, user] = await Promise.all([loadMeetup(id), getCurrentUser()]);
+  const [m, user, lang] = await Promise.all([loadMeetup(id), getCurrentUser(), getLang()]);
+  const T = DETAIL[lang];
   if (!m || !canSee(m, user?.id ?? null, token)) notFound();
 
   const now = new Date();
@@ -60,7 +63,7 @@ export default async function MeetupPage({
         const theirs = { tags: parseList(x.user.tags), cuisines: parseList(x.user.cuisines), school: x.user.school, major: x.user.major };
         return {
           id: x.userId,
-          nickname: x.user.nickname ?? "饭友",
+          nickname: x.user.nickname ?? T.friend,
           avatarUrl: x.user.avatarUrl,
           ageRange: x.user.ageRange,
           bio: x.user.bio,
@@ -105,14 +108,14 @@ export default async function MeetupPage({
 
   return (
     <div className="pt-1">
-      <Notice params={sp} />
+      <Notice params={sp} lang={lang} />
       {/* 电脑版左图右文（参考小红书笔记页），手机版上下排 */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12">
         <div className="lg:sticky lg:top-24 lg:self-start">
           <div className="flex aspect-[4/3] w-full flex-col justify-between rounded-3xl p-6 sm:aspect-[4/5] sm:p-10 lg:aspect-auto lg:h-[min(calc(100dvh-140px),760px)]" style={{ background: cat.tint }}>
             <div className="flex items-center justify-between text-sm font-medium text-[#3a3836]">
-              <span>{cat.zh}</span>
-              {m.isOnline && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink">线上</span>}
+              <span>{cat[lang]}</span>
+              {m.isOnline && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink">{T.online}</span>}
             </div>
             <p className="text-[28px] font-black leading-[1.12] tracking-tight text-ink sm:text-[52px]">{m.title}</p>
           </div>
@@ -123,9 +126,9 @@ export default async function MeetupPage({
             <Avatar name={face(m.host).name} url={face(m.host).url} size={40} />
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold">{m.host.nickname}</p>
-              <p className="truncate text-xs text-muted">{m.mode === "SYSTEM" ? "系统凑局" : "发起人"}{m.host.bio ? ` · ${m.host.bio}` : ""}</p>
+              <p className="truncate text-xs text-muted">{m.mode === "SYSTEM" ? T.systemMatch : T.host}{m.host.bio ? ` · ${m.host.bio}` : ""}</p>
             </div>
-            <span className="ml-auto shrink-0 rounded-full bg-sesame px-3 py-1 text-xs font-bold">{isFlex && phase === "PLANNING" ? "人齐再定" : PHASE_LABEL[phase]}</span>
+            <span className="ml-auto shrink-0 rounded-full bg-sesame px-3 py-1 text-xs font-bold">{isFlex && phase === "PLANNING" ? T.flexChip : phaseLabel(phase, lang)}</span>
           </div>
 
           <h1 className="mt-6 text-[26px] font-black leading-snug">{m.title}</h1>
@@ -133,12 +136,12 @@ export default async function MeetupPage({
           <ul className="mt-5 space-y-3.5 text-[15px]">
             <li className="flex gap-3">
               <Icon name="clock" size={20} className="mt-0.5 shrink-0 text-muted" />
-              <span>{m.startsAt ? formatCardTime(m.startsAt, "zh") : isFlex && m.pollOptions.length === 0 ? <>{slotSummary(hostSlots)}<span className="block text-sm text-muted">人齐再定：发起人发车时一起定具体时间</span></> : <>时间还在投票，<a href="#poll" className="font-bold text-chili underline underline-offset-4">去选时间</a></>}</span>
+              <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : isFlex && m.pollOptions.length === 0 ? <>{slotSummary(hostSlots, lang)}<span className="block text-sm text-muted">{T.flexHint}</span></> : <>{T.pollPending}<a href="#poll" className="font-bold text-chili underline underline-offset-4">{T.goVote}</a></>}</span>
             </li>
             <li className="flex gap-3">
               <Icon name={m.isOnline ? "screen" : "pin"} size={20} className="mt-0.5 shrink-0 text-muted" />
               {m.isOnline ? (
-                <span>线上 · {m.restaurant}</span>
+                <span>{T.online} · {m.restaurant}</span>
               ) : (
                 <span>
                   {m.restaurant}
@@ -149,8 +152,8 @@ export default async function MeetupPage({
             <li className="flex gap-3">
               <Icon name="users" size={20} className="mt-0.5 shrink-0 text-muted" />
               <span>
-                {members.length} 人已加入{m.maxSize ? ` · 最多 ${m.maxSize} 人` : " · 人数不限"}
-                {m.category === "FOOD" && <span className="block text-sm text-muted">{budgetText(m.budgetMin, m.budgetMax)} · 默认 AA</span>}
+                {T.joined(members.length)}{m.maxSize ? T.maxSize(m.maxSize) : T.noLimit}
+                {m.category === "FOOD" && <span className="block text-sm text-muted">{budgetText(m.budgetMin, m.budgetMax, lang)} · {T.aa}</span>}
               </span>
             </li>
           </ul>
@@ -160,22 +163,22 @@ export default async function MeetupPage({
             <p className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-sm text-chili">
               {m.theme && <span>#{m.theme}</span>}
               {m.category === "FOOD" && m.cuisine && <span>#{m.cuisine}</span>}
-              {!m.isPublic && <span className="text-muted">仅受邀可见</span>}
+              {!m.isPublic && <span className="text-muted">{T.inviteOnly}</span>}
             </p>
           )}
 
           {/* 谁会来：发车前只显示头像和昵称；发起人可以在发车前移出 */}
           {!showCards && (
             <section className="mt-8 border-t border-line pt-6">
-              <h2 className="mb-4 text-[15px] font-bold">谁会来</h2>
+              <h2 className="mb-4 text-[15px] font-bold">{T.whoComing}</h2>
               <ul className="grid grid-cols-4 gap-x-2 gap-y-4 sm:grid-cols-5">
                 {members.map((x) => (
                   <li key={x.id} className="relative flex flex-col items-center gap-1.5 text-center">
                     <Avatar name={face(x.user).name} url={face(x.user).url} size={48} />
-                    <span className="w-full truncate text-xs text-[#3a3836]">{x.userId === m.hostId ? `${x.user.nickname}（发起）` : x.user.nickname}</span>
+                    <span className="w-full truncate text-xs text-[#3a3836]">{x.userId === m.hostId ? `${x.user.nickname}${T.hostTag}` : x.user.nickname}</span>
                     {isHost && recruiting && x.userId !== m.hostId && (
                       <form action={removeMember.bind(null, id, x.userId)} className="absolute -top-1 right-1">
-                        <button aria-label={`移出 ${x.user.nickname}`} title="移出" className="grid size-5 place-items-center rounded-full bg-ink/70 text-[11px] leading-none text-white hover:bg-ink">×</button>
+                        <button aria-label={`${T.remove} ${x.user.nickname}`} title={T.remove} className="grid size-5 place-items-center rounded-full bg-ink/70 text-[11px] leading-none text-white hover:bg-ink">×</button>
                       </form>
                     )}
                   </li>
@@ -184,11 +187,11 @@ export default async function MeetupPage({
                   Array.from({ length: Math.max(0, Math.min(m.maxSize, 10) - members.length) }).map((_, i) => (
                     <li key={`e${i}`} className="flex flex-col items-center gap-1.5">
                       <span className="size-12 rounded-full border-2 border-dashed border-line" />
-                      <span className="text-xs text-muted">空位</span>
+                      <span className="text-xs text-muted">{T.emptySeat}</span>
                     </li>
                   ))}
               </ul>
-              {ages.length > 0 && <p className="mt-4 text-xs text-muted">年龄段 {ages.join("、")}。发车后，一起去的人能看到彼此的完整资料。</p>}
+              {ages.length > 0 && <p className="mt-4 text-xs text-muted">{T.ages(ages.join(T.sep))}</p>}
             </section>
           )}
 
@@ -200,87 +203,87 @@ export default async function MeetupPage({
                 : "fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t border-line bg-white/95 px-5 py-3 backdrop-blur lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0"
             }
           >
-            {!user && canJoin && <Link href={loginNext} className="btn h-12 w-full text-base">加入</Link>}
+            {!user && canJoin && <Link href={loginNext} className="btn h-12 w-full text-base">{T.join}</Link>}
             {user && canJoin && isFlex && (
               <form action={joinMeetup.bind(null, id, token)} className="space-y-4 rounded-2xl border border-line p-5">
                 <div>
-                  <p className="text-[15px] font-bold">选你方便的时段（至少 1 个）</p>
-                  <p className="mt-0.5 text-xs text-muted">斜线是发起人不方便的时间</p>
+                  <p className="text-[15px] font-bold">{T.pickSlots}</p>
+                  <p className="mt-0.5 text-xs text-muted">{T.pickSlotsHint}</p>
                 </div>
-                <SlotGrid enabled={hostSlots} />
-                <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? "加入" : "填完资料后加入"}</SubmitButton>
+                <SlotGrid enabled={hostSlots} lang={lang} />
+                <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? T.join : T.joinAfterProfile}</SubmitButton>
               </form>
             )}
             {user && canJoin && !isFlex && (
               <form action={joinMeetup.bind(null, id, token)}>
-                <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? "加入" : "填完资料后加入"}</SubmitButton>
+                <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? T.join : T.joinAfterProfile}</SubmitButton>
               </form>
             )}
             {isHost && phase === "OPEN" &&
               (members.length >= MIN_TO_DEPART ? (
                 <form action={departMeetup.bind(null, id)}>
-                  <SubmitButton className="btn h-12 w-full text-base">发车</SubmitButton>
+                  <SubmitButton className="btn h-12 w-full text-base">{T.depart}</SubmitButton>
                 </form>
               ) : (
-                <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">等人加入后就能发车</p>
+                <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{T.waitJoin}</p>
               ))}
             {flexDepart &&
               (members.length >= MIN_TO_DEPART ? (
-                <a href="#depart" className="btn h-12 w-full text-base lg:hidden">发车，定时间</a>
+                <a href="#depart" className="btn h-12 w-full text-base lg:hidden">{T.departSetTime}</a>
               ) : (
-                <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">等人加入后就能发车</p>
+                <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{T.waitJoin}</p>
               ))}
-            {isHost && phase === "PLANNING" && !flexDepart && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">先在下面定好时间</p>}
-            {me && !isHost && recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">你已加入，等发起人发车</p>}
-            {me && phase === "FORMED" && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">已发车</p>}
-            {!me && recruiting && !canJoin && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">人满了</p>}
-            {!me && !recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{phase === "FORMED" ? "已经发车了" : PHASE_LABEL[phase]}</p>}
+            {isHost && phase === "PLANNING" && !flexDepart && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{T.setTimeFirst}</p>}
+            {me && !isHost && recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">{T.joinedWait}</p>}
+            {me && phase === "FORMED" && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">{T.departed}</p>}
+            {!me && recruiting && !canJoin && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{T.full}</p>}
+            {!me && !recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">{phase === "FORMED" ? T.alreadyDeparted : phaseLabel(phase, lang)}</p>}
             {isHost && phase === "OPEN" && (
-              <p className="mt-2 hidden text-xs leading-relaxed text-muted lg:block">发车后帖子从广场消失，别人不能再加入。不手动发车的话，开始前 {AUTO_DEPART_HOURS} 小时自动发车。</p>
+              <p className="mt-2 hidden text-xs leading-relaxed text-muted lg:block">{T.departHint(AUTO_DEPART_HOURS)}</p>
             )}
           </div>
           {me && !hasStarted(m.startsAt) && !(isHost && m.mode === "USER") && (recruiting || phase === "FORMED") && (
             <form action={leaveMeetup.bind(null, id)} className="mt-3 text-center">
-              <button className="btn-link">退出{phase === "FORMED" ? (excused ? "（这个时间你没选，退出不记缺席）" : "（已发车，退出会记一次缺席）") : ""}</button>
+              <button className="btn-link">{T.leave}{phase === "FORMED" ? (excused ? T.leaveExcused : T.leaveAbsent) : ""}</button>
             </form>
           )}
 
           {flexDepart && members.length >= MIN_TO_DEPART && (
             <section id="depart" className="mt-8 scroll-mt-24 rounded-2xl border border-line p-5">
-              <h2 className="text-[15px] font-bold">发车：定一个时间</h2>
-              <p className="mb-4 mt-0.5 text-sm text-muted">{members.length} 人已加入，各时段方便的人数</p>
-              <SlotGrid enabled={hostSlots} counts={counts} total={members.length} />
-              <p className="mb-2 mt-6 text-sm font-semibold">建议时间</p>
+              <h2 className="text-[15px] font-bold">{T.departTitle}</h2>
+              <p className="mb-4 mt-0.5 text-sm text-muted">{T.departSub(members.length)}</p>
+              <SlotGrid enabled={hostSlots} counts={counts} total={members.length} lang={lang} />
+              <p className="mb-2 mt-6 text-sm font-semibold">{T.suggested}</p>
               <form action={departFlex.bind(null, id)} className="space-y-2">
                 {suggestions.map((sg, i) => {
                   const missing = members.filter((x) => !slotsOf(x).includes(sg.slot));
                   return (
                     <button key={sg.at} name="startsAt" value={sg.at} className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition hover:bg-sesame ${i === 0 ? "border-2 border-accent" : "border border-line"}`}>
                       <span className="min-w-0">
-                        <span className="font-bold">{formatCardTime(parseLocal(sg.at)!, "zh")}</span>
-                        <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${i === 0 ? "bg-accent font-bold text-white" : "bg-sesame text-muted"}`}>{sg.count}/{members.length} 人方便</span>
-                        {missing.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted">{missing.map((x) => x.user.nickname).join("、")} 不方便</span>}
+                        <span className="font-bold">{formatCardTime(parseLocal(sg.at)!, lang)}</span>
+                        <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${i === 0 ? "bg-accent font-bold text-white" : "bg-sesame text-muted"}`}>{T.canGo(sg.count, members.length)}</span>
+                        {missing.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted">{T.cannot(missing.map((x) => x.user.nickname).join(T.sep))}</span>}
                       </span>
-                      <span className="shrink-0 text-sm font-bold text-chili">发车</span>
+                      <span className="shrink-0 text-sm font-bold text-chili">{T.depart}</span>
                     </button>
                   );
                 })}
               </form>
               <form action={departFlex.bind(null, id)} className="mt-4">
-                <label className="mb-1.5 block text-sm font-semibold" htmlFor="customStart">或者自己选时间</label>
+                <label className="mb-1.5 block text-sm font-semibold" htmlFor="customStart">{T.orCustom}</label>
                 <div className="flex gap-2">
                   <input id="customStart" name="startsAt" type="datetime-local" required className="field min-w-0" />
-                  <SubmitButton className="btn-ghost shrink-0">发车</SubmitButton>
+                  <SubmitButton className="btn-ghost shrink-0">{T.depart}</SubmitButton>
                 </div>
               </form>
-              <p className="mt-3 text-xs leading-relaxed text-muted">发车后通知所有人，帖子从广场消失。这个时间没勾过的人可以直接退出，不记缺席。</p>
+              <p className="mt-3 text-xs leading-relaxed text-muted">{T.departNote}</p>
               <details className="mt-4">
-                <summary className="cursor-pointer text-sm font-semibold text-chili">拿不准？选 2–3 个时间让大家投票</summary>
+                <summary className="cursor-pointer text-sm font-semibold text-chili">{T.unsure}</summary>
                 <form action={flexToPoll.bind(null, id)} className="mt-3 space-y-2">
                   {[0, 1, 2].map((i) => (
-                    <input key={i} name="option" type="datetime-local" required={i < 2} defaultValue={suggestions[i]?.at} aria-label={`候选时间 ${i + 1}`} className="field" />
+                    <input key={i} name="option" type="datetime-local" required={i < 2} defaultValue={suggestions[i]?.at} aria-label={T.option(i + 1)} className="field" />
                   ))}
-                  <SubmitButton className="btn-ghost w-full">发起投票</SubmitButton>
+                  <SubmitButton className="btn-ghost w-full">{T.startPoll}</SubmitButton>
                 </form>
               </details>
             </section>
@@ -289,17 +292,17 @@ export default async function MeetupPage({
           <div className="mt-10 space-y-2">
             {/* 投票选时间 */}
             {m.pollOptions.length > 0 && (
-              <Section title={m.startsAt ? "时间投票（已定）" : "投票选时间"}>
+              <Section title={m.startsAt ? T.pollDone : T.poll}>
                 <div id="poll" className="card overflow-x-auto">
                   <form action={vote.bind(null, id)}>
                     <input type="hidden" name="t" value={token ?? ""} />
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs text-muted">
-                          <th className="pb-2 font-normal">候选时间</th>
-                          <th className="pb-2 font-normal">可以</th>
-                          {[...voters.values()].length > 0 && <th className="pb-2 font-normal">谁可以</th>}
-                          {!m.startsAt && <th className="pb-2 font-normal">我</th>}
+                          <th className="pb-2 font-normal">{T.colOption}</th>
+                          <th className="pb-2 font-normal">{T.colYes}</th>
+                          {[...voters.values()].length > 0 && <th className="pb-2 font-normal">{T.colWho}</th>}
+                          {!m.startsAt && <th className="pb-2 font-normal">{T.colMe}</th>}
                           {isHost && !m.startsAt && <th />}
                         </tr>
                       </thead>
@@ -317,22 +320,22 @@ export default async function MeetupPage({
                               </td>
                               {voters.size > 0 && (
                                 <td className="py-2 pr-2 text-xs text-muted">
-                                  {yes.map((v) => v.name).join("、")}
-                                  {maybe.length > 0 && <span>{yes.length ? "；" : ""}也许：{maybe.map((v) => v.name).join("、")}</span>}
+                                  {yes.map((v) => v.name).join(T.sep)}
+                                  {maybe.length > 0 && <span>{yes.length ? "; " : ""}{T.maybe}: {maybe.map((v) => v.name).join(T.sep)}</span>}
                                 </td>
                               )}
                               {!m.startsAt && (
                                 <td className="py-2 pr-2">
                                   <select name={`o_${o.id}`} defaultValue={myVotes.get(o.id) ?? "NO"} className="rounded-lg border border-line bg-white px-2 py-1 text-xs">
-                                    <option value="YES">可以</option>
-                                    <option value="MAYBE">也许</option>
-                                    <option value="NO">不行</option>
+                                    <option value="YES">{T.colYes}</option>
+                                    <option value="MAYBE">{T.maybe}</option>
+                                    <option value="NO">{T.no}</option>
                                   </select>
                                 </td>
                               )}
                               {isHost && !m.startsAt && (
                                 <td className="py-2">
-                                  <button formAction={pickTime.bind(null, id, o.id)} className="btn-ghost px-3 py-1 text-xs">定这个</button>
+                                  <button formAction={pickTime.bind(null, id, o.id)} className="btn-ghost px-3 py-1 text-xs">{T.pick}</button>
                                 </td>
                               )}
                             </tr>
@@ -343,9 +346,9 @@ export default async function MeetupPage({
                     {!m.startsAt && (
                       <div className="mt-3 flex gap-2">
                         {!user && (
-                          <input name="name" required maxLength={20} defaultValue={voterKey ? voters.get(voterKey) : ""} placeholder="你的名字（不用注册）" className="field" />
+                          <input name="name" required maxLength={20} defaultValue={voterKey ? voters.get(voterKey) : ""} placeholder={T.yourName} className="field" />
                         )}
-                        <SubmitButton className="btn shrink-0">{myVotes.size ? "更新投票" : "提交投票"}</SubmitButton>
+                        <SubmitButton className="btn shrink-0">{myVotes.size ? T.updateVote : T.submitVote}</SubmitButton>
                       </div>
                     )}
                   </form>
@@ -355,15 +358,15 @@ export default async function MeetupPage({
 
             {/* 邀请链接 */}
             {(me || isHost) && recruiting && (
-              <Section title="邀请朋友">
-                <CopyLink url={inviteUrl} />
-                <p className="mt-1.5 text-xs text-muted">发到微信群或私聊。收到链接的人不用注册就能投票选时间，想报名再登录。</p>
+              <Section title={T.invite}>
+                <CopyLink url={inviteUrl} label={lang === "en" ? "Copy invite link" : undefined} copied={lang === "en" ? "Copied" : undefined} />
+                <p className="mt-1.5 text-xs text-muted">{T.inviteHint}</p>
               </Section>
             )}
 
             {/* 成局并确认出席后：完整资料卡 */}
             {showCards && (
-              <Section title="一起的人">
+              <Section title={T.together}>
                 <div className="grid gap-3">
                   {cards.map((c) => (
                     <MemberCard key={c.id} m={c} meetupId={id} isMe={c.id === user?.id} canReportNoShow={hasStarted(m.startsAt)} />
@@ -374,9 +377,9 @@ export default async function MeetupPage({
 
             {/* 饭后选择 */}
             {phase === "ENDED" && me && (
-              <Section title="下次还想见到谁？">
+              <Section title={T.meetAgain}>
                 <form action={submitRatings.bind(null, id)} className="card space-y-4">
-                  <p className="text-sm text-muted">只有你自己知道你选了什么。双方都选“想再见”才会互相出现在饭友列表；选“不想再见”以后不会再同桌。</p>
+                  <p className="text-sm text-muted">{T.meetAgainHint}</p>
                   {cards.filter((c) => c.id !== user?.id).map((c) => (
                     <div key={c.id} className="flex flex-wrap items-center gap-3">
                       <Avatar name={c.nickname} url={c.avatarUrl} size={36} />
@@ -393,16 +396,16 @@ export default async function MeetupPage({
                       </div>
                     </div>
                   ))}
-                  <SubmitButton className="btn w-full">{myRatings.length ? "更新选择" : "提交"}</SubmitButton>
+                  <SubmitButton className="btn w-full">{myRatings.length ? T.update : T.submit}</SubmitButton>
                 </form>
               </Section>
             )}
 
             {/* 饭前留言板 */}
             {showCards && (
-              <Section title="留言板">
+              <Section title={T.board}>
                 <div id="board" className="card space-y-3">
-                  <p className="text-xs text-muted">只用来说“我迟到 10 分钟”“我们在靠窗那桌”。活动结束后关闭，想继续聊就现场加微信。</p>
+                  <p className="text-xs text-muted">{T.boardHint}</p>
                   {messages.map((msg) => (
                     <div key={msg.id} className="flex gap-2 text-sm">
                       <Avatar name={msg.user.nickname ?? "?"} url={msg.user.avatarUrl} size={28} />
@@ -416,23 +419,23 @@ export default async function MeetupPage({
                   ))}
                   {phase === "FORMED" ? (
                     <form action={postMessage.bind(null, id)} className="flex gap-2">
-                      <input name="body" required maxLength={200} placeholder="我大概 7:10 到" className="field" />
-                      <SubmitButton className="btn shrink-0">发送</SubmitButton>
+                      <input name="body" required maxLength={200} placeholder={T.boardPlaceholder} className="field" />
+                      <SubmitButton className="btn shrink-0">{T.send}</SubmitButton>
                     </form>
                   ) : (
-                    <p className="text-xs text-muted">留言板已关闭。</p>
+                    <p className="text-xs text-muted">{T.boardClosed}</p>
                   )}
                 </div>
               </Section>
             )}
 
             {phase === "ENDED" && me && (
-              <Link href={`/meetups/new?again=${id}`} className="btn-ghost w-full">和这些人再约一次</Link>
+              <Link href={`/meetups/new?again=${id}`} className="btn-ghost w-full">{T.again}</Link>
             )}
 
             {isHost && (recruiting || phase === "FORMED") && (
               <form action={cancelMeetup.bind(null, id)} className="mt-8 text-center">
-                <button className="btn-link text-red-700">取消这个局</button>
+                <button className="btn-link text-red-700">{T.cancel}</button>
               </form>
             )}
           </div>

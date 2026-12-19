@@ -35,6 +35,16 @@ export const PHASE_LABEL: Record<Phase, string> = {
   FAILED: "没凑成",
 };
 
+const PHASE_LABEL_EN: Record<Phase, string> = {
+  CANCELLED: "Cancelled",
+  PLANNING: "Picking a time",
+  OPEN: "Open",
+  FORMED: "It's on",
+  ENDED: "Ended",
+  FAILED: "Didn't happen",
+};
+export const phaseLabel = (p: Phase, lang: "zh" | "en" = "zh") => (lang === "en" ? PHASE_LABEL_EN : PHASE_LABEL)[p];
+
 /** 饭局开始之后（吃饭进行中或已结束）。 */
 export function hasStarted(startsAt: Date | null, now = new Date()) {
   return Boolean(startsAt && now >= startsAt);
