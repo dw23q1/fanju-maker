@@ -28,7 +28,8 @@ import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { areaFromAddress } from "@/lib/places";
-import { parseSlots } from "@/lib/slots";
+import { parseSlots, slotsFromForm } from "@/lib/slots";
+import { getLang } from "@/lib/i18n";
 import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
@@ -110,6 +111,11 @@ export async function saveProfile(formData: FormData) {
       major: text("major", 40),
       // 菜系、区域、预算等偏好已从资料页去掉，保留数据库里原有的值不动
       emailNotify: formData.get("emailNotify") === "on",
+      // 常有空的时间：发起“人齐再定”时默认填好（选填）
+      prefSlots: (() => {
+        const k = slotsFromForm(formData, "pref");
+        return k.length ? JSON.stringify(k) : null;
+      })(),
     },
   });
   const next = safeNext(formData.get("next"));
@@ -122,6 +128,7 @@ export async function saveProfile(formData: FormData) {
 
 export async function createMeetup(formData: FormData) {
   const user = await requireProfile("/meetups/new");
+  const en = (await getLang()) === "en";
   const s = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max);
   const n = (k: string) => {
     const v = Number(formData.get(k));
@@ -137,7 +144,7 @@ export async function createMeetup(formData: FormData) {
   const area = isOnline ? ONLINE_AREA : s("placeArea", 40) || areaFromAddress(address);
   const categoryRaw = s("category", 20);
   const category = CATEGORIES.some((c) => c.key === categoryRaw) ? categoryRaw : "OTHER";
-  if (!title || !restaurant || !address) fail("/meetups/new", isOnline ? "标题和平台都要填" : "标题和地址都要填");
+  if (!title || !restaurant || !address) fail("/meetups/new", en ? (isOnline ? "Add a title and a platform" : "Add a title and an address") : isOnline ? "标题和平台都要填" : "标题和地址都要填");
   // 人数上限可不填 = 不限
   const rawMax = n("maxSize");
   const maxSize = rawMax ? Math.min(MAX_SIZE_RANGE[1], Math.max(MAX_SIZE_RANGE[0], rawMax)) : null;
@@ -154,11 +161,11 @@ export async function createMeetup(formData: FormData) {
     options = [...new Map(options.map((d) => [d.getTime(), d])).values()];
     if (options.length < 2) fail("/meetups/new", "投票至少要 2 个将来的候选时间");
   } else if (timeMode === "flex") {
-    flexSlots = parseSlots(formData.getAll("slot").map(String));
-    if (!flexSlots.length) fail("/meetups/new", "至少勾一个你方便的时段");
+    flexSlots = slotsFromForm(formData);
+    if (!flexSlots.length) fail("/meetups/new", en ? "Pick at least one day and one time of day" : "至少点亮一天，并选一个时段");
   } else {
     startsAt = parseLocal(s("startsAt", 20));
-    if (!startsAt || startsAt <= new Date()) fail("/meetups/new", "请选一个将来的时间");
+    if (!startsAt || startsAt <= new Date()) fail("/meetups/new", en ? "Pick a time in the future" : "请选一个将来的时间");
   }
 
   const friendIds = new Set(await getFriendIds(user.id));
@@ -216,7 +223,10 @@ export async function joinMeetup(meetupId: string, token: string | null, formDat
   const hostSlots = parseSlots(flex?.flexSlots);
   let slots: string | null = null;
   if (hostSlots.length) {
-    const mine = parseSlots((formData?.getAll("slot") ?? []).map(String)).filter((k) => hostSlots.includes(k));
+    // 加入时只点星期，时段跟发起人一致；旧表单直接提交 slot
+    const days = (formData?.getAll("day") ?? []).map(Number);
+    const legacy = parseSlots((formData?.getAll("slot") ?? []).map(String));
+    const mine = hostSlots.filter((k) => days.includes(Number(k.split("-")[0])) || legacy.includes(k));
     if (!mine.length) fail(back, "至少选一个你方便的时段");
     slots = JSON.stringify(mine);
   }
@@ -270,7 +280,9 @@ export async function departFlex(meetupId: string, formData: FormData) {
   if (!m || m.hostId !== user.id) fail(back, "只有发起人能发车");
   if (!m!.flexSlots || m!.startsAt || m!.departedAt || m!.cancelled) fail(back, "现在不能发车");
   if (active(m!.members).length < MIN_TO_DEPART) fail(back, "至少还要有 1 个人加入才能发车");
-  const startsAt = parseLocal(String(formData.get("startsAt") ?? ""));
+  // 圆圈发车面板提交 date + time；“自定义”提交 startsAt
+  const raw = String(formData.get("startsAt") ?? "") || `${formData.get("date") ?? ""}T${formData.get("time") ?? ""}`;
+  const startsAt = parseLocal(raw);
   if (!startsAt || startsAt <= new Date()) fail(back, "请选一个将来的时间");
   await db.meetup.update({ where: { id: meetupId }, data: { startsAt, departedAt: new Date() } });
   await notifyIfFormed(meetupId);

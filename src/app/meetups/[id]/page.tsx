@@ -17,7 +17,8 @@ import {
 import { CopyLink } from "@/components/CopyLink";
 import { DemoDetail } from "@/components/DemoDetail";
 import { MemberCard, type CardMember } from "@/components/MemberCard";
-import { SlotGrid } from "@/components/SlotGrid";
+import { DayCircles } from "@/components/DayCircles";
+import { DepartPicker } from "@/components/DepartPicker";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Avatar, budgetText, Notice, Section } from "@/components/ui";
 import { appUrl, getCurrentUser } from "@/lib/auth";
@@ -30,7 +31,7 @@ import { isProfileComplete } from "@/lib/profile";
 import { commonGround, hasStarted, phaseLabel } from "@/lib/rules";
 import { DETAIL } from "@/lib/detailText";
 import { getLang } from "@/lib/i18n";
-import { parseSlots, slotCounts, slotOf, slotSummary, suggestTimes } from "@/lib/slots";
+import { BAND_TIMES, bandsOf, dayCounts, daysOf, nextDates, parseSlots, slotOf, slotSummary, suggestTimes } from "@/lib/slots";
 import { formatCardTime, formatTime, parseLocal } from "@/lib/time";
 
 export default async function MeetupPage({
@@ -97,7 +98,11 @@ export default async function MeetupPage({
   const isFlex = hostSlots.length > 0 && !m.startsAt;
   const flexDepart = isFlex && isHost && m.pollOptions.length === 0 && recruiting;
   const slotsOf = (x: (typeof members)[number]) => parseSlots(x.slots);
-  const counts = slotCounts(hostSlots, members.map(slotsOf));
+  const hostDays = daysOf(hostSlots);
+  const dCounts = dayCounts(hostSlots, members.map(slotsOf));
+  const departDates = Object.fromEntries(hostDays.map((d) => [d, nextDates(d, 2, now)]));
+  const departMissing = Object.fromEntries(hostDays.map((d) => [d, members.filter((x) => !daysOf(slotsOf(x)).includes(d)).map((x) => x.user.nickname ?? "")]));
+  const departTimes = bandsOf(hostSlots).flatMap((b) => BAND_TIMES[b]);
   const suggestions = flexDepart ? suggestTimes(hostSlots, members.map(slotsOf), now, 3) : [];
   const excused = Boolean(me && m.flexSlots && m.startsAt && !parseSlots(me.slots).includes(slotOf(m.startsAt)));
   const canJoin = !me && recruiting && hasRoom(m, members.length);
@@ -155,7 +160,7 @@ export default async function MeetupPage({
               <Icon name="users" size={20} className="mt-0.5 shrink-0 text-muted" />
               <span>
                 {T.joined(members.length)}{m.maxSize ? T.maxSize(m.maxSize) : T.noLimit}
-                {m.category === "FOOD" && <span className="block text-sm text-muted">{budgetText(m.budgetMin, m.budgetMax, lang)} · {T.aa}</span>}
+                {m.category === "FOOD" && <span className="block text-sm text-muted">{m.budgetMin || m.budgetMax ? `${budgetText(m.budgetMin, m.budgetMax, lang)} · ` : ""}{T.aa}</span>}
               </span>
             </li>
           </ul>
@@ -212,7 +217,7 @@ export default async function MeetupPage({
                   <p className="text-[15px] font-bold">{T.pickSlots}</p>
                   <p className="mt-0.5 text-xs text-muted">{T.pickSlotsHint}</p>
                 </div>
-                <SlotGrid enabled={hostSlots} lang={lang} />
+                <DayCircles lang={lang} enabledDays={hostDays} counts={dCounts} showBands={false} />
                 <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? T.join : T.joinAfterProfile}</SubmitButton>
               </form>
             )}
@@ -254,23 +259,16 @@ export default async function MeetupPage({
             <section id="depart" className="mt-8 scroll-mt-24 rounded-2xl border border-line p-5">
               <h2 className="text-[15px] font-bold">{T.departTitle}</h2>
               <p className="mb-4 mt-0.5 text-sm text-muted">{T.departSub(members.length)}</p>
-              <SlotGrid enabled={hostSlots} counts={counts} total={members.length} lang={lang} />
-              <p className="mb-2 mt-6 text-sm font-semibold">{T.suggested}</p>
-              <form action={departFlex.bind(null, id)} className="space-y-2">
-                {suggestions.map((sg, i) => {
-                  const missing = members.filter((x) => !slotsOf(x).includes(sg.slot));
-                  return (
-                    <button key={sg.at} name="startsAt" value={sg.at} className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition hover:bg-sesame ${i === 0 ? "border-2 border-accent" : "border border-line"}`}>
-                      <span className="min-w-0">
-                        <span className="font-bold">{formatCardTime(parseLocal(sg.at)!, lang)}</span>
-                        <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${i === 0 ? "bg-accent font-bold text-white" : "bg-sesame text-muted"}`}>{T.canGo(sg.count, members.length)}</span>
-                        {missing.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted">{T.cannot(missing.map((x) => x.user.nickname).join(T.sep))}</span>}
-                      </span>
-                      <span className="shrink-0 text-sm font-bold text-chili">{T.depart}</span>
-                    </button>
-                  );
-                })}
-              </form>
+              <DepartPicker
+                action={departFlex.bind(null, id)}
+                lang={lang}
+                hostDays={hostDays}
+                counts={dCounts}
+                total={members.length}
+                dates={departDates}
+                missing={departMissing}
+                times={departTimes}
+              />
               <form action={departFlex.bind(null, id)} className="mt-4">
                 <label className="mb-1.5 block text-sm font-semibold" htmlFor="customStart">{T.orCustom}</label>
                 <div className="flex gap-2">

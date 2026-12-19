@@ -76,3 +76,39 @@ export function suggestTimes(hostSlots: string[], memberSlots: string[][], now =
     .sort((a, b) => b.count - a.count || a.at.localeCompare(b.at))
     .slice(0, limit);
 }
+
+/** 圆圈选择器：表单里提交的是“星期”和“时段”两组，时间段 = 两者交叉。 */
+export function slotsFromForm(formData: FormData, prefix = ""): string[] {
+  const days = formData.getAll(`${prefix}day`).map(Number).filter((d) => d >= 0 && d <= 6);
+  const bands = formData.getAll(`${prefix}band`).map(Number).filter((b) => b >= 0 && b <= 2);
+  const crossed = days.flatMap((d) => bands.map((b) => `${d}-${b}`));
+  // 兼容旧的格子表单
+  return parseSlots([...crossed, ...formData.getAll("slot").map(String)]);
+}
+
+export const daysOf = (keys: string[]) => [...new Set(keys.map((k) => Number(k.split("-")[0])))].sort((a, b) => a - b);
+export const bandsOf = (keys: string[]) => [...new Set(keys.map((k) => Number(k.split("-")[1])))].sort((a, b) => a - b);
+
+/** 每个星期有几个人方便（任一时段都算；发起人算在内）。 */
+export function dayCounts(hostSlots: string[], memberSlots: string[][]): number[] {
+  const counts = Array(7).fill(0);
+  for (const list of memberSlots) for (const d of daysOf(list.filter((k) => hostSlots.includes(k)))) counts[d]++;
+  return counts;
+}
+
+/** 某个星期接下来的几个日期（至少 3 小时后还来得及），返回 YYYY-MM-DD。 */
+export function nextDates(day: number, n = 2, now = new Date(), timeZone = TIME_ZONE): string[] {
+  const out: string[] = [];
+  for (let i = 0; out.length < n && i < 22; i++) {
+    const date = toLocalInput(new Date(now.getTime() + i * 86400000), timeZone).slice(0, 10);
+    const weekday = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
+    if (weekday !== day) continue;
+    // 当天晚上 22 点之前还剩不到 3 小时就跳过
+    if (parseLocal(`${date}T22:00`, timeZone)!.getTime() < now.getTime() + 3 * 3600000) continue;
+    out.push(date);
+  }
+  return out;
+}
+
+/** 发车时可选的钟点，按发起人的时段给。 */
+export const BAND_TIMES = [["10:00", "10:30", "11:00", "11:30"], ["13:00", "14:00", "15:00", "16:00"], ["18:00", "18:30", "19:00", "19:30", "20:00"]];

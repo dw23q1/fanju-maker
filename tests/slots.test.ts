@@ -29,3 +29,30 @@ describe("slots", () => {
     expect(s.map((x) => [x.slot, x.count])).toEqual([["3-2", 3], ["1-2", 2]]);
   });
 });
+
+describe("圆圈选择器", () => {
+  it("星期 × 时段交叉成时间段", async () => {
+    const { slotsFromForm } = await import("../src/lib/slots");
+    const f = new FormData();
+    ["0", "4"].forEach((d) => f.append("day", d));
+    f.append("band", "2");
+    expect(slotsFromForm(f)).toEqual(["0-2", "4-2"]);
+    const g = new FormData();
+    g.append("prefday", "5");
+    expect(slotsFromForm(g, "pref")).toEqual([]);
+  });
+  it("按星期数人数，只算发起人的时段", async () => {
+    const { dayCounts } = await import("../src/lib/slots");
+    const c = dayCounts(["0-2", "3-2"], [["0-2", "3-2"], ["3-2"], ["5-1"]]);
+    expect(c[0]).toBe(1);
+    expect(c[3]).toBe(2);
+    expect(c[5]).toBe(0);
+  });
+  it("接下来的日期跳过来不及的当天", async () => {
+    const { nextDates } = await import("../src/lib/slots");
+    // 2026-12-24 周四 悉尼 21:00 → 当天来不及
+    const now = new Date("2026-12-24T10:00:00Z");
+    expect(nextDates(3, 2, now)).toEqual(["2026-12-31", "2027-01-07"]);
+    expect(nextDates(4, 1, now)).toEqual(["2026-12-25"]);
+  });
+});

@@ -9,7 +9,7 @@ import { ActivityCard, type CardItem } from "./ActivityCard";
 type Slot = [number, number, number, number, number, number];
 const BOARD_W = 1110;
 const LAYOUTS: Record<number, { h: number; head: number; slots: Slot[] }> = {
-  1: { h: 560, head: 88, slots: [[540, 10, 480, 400, -2, 42]] },
+  1: { h: 640, head: 88, slots: [[540, 80, 480, 400, -2, 42]] },
   2: { h: 660, head: 72, slots: [[610, 10, 470, 380, 2.5, 38], [30, 340, 460, 240, -2, 32]] },
   3: { h: 700, head: 60, slots: [[560, 0, 500, 300, 2, 34], [10, 250, 400, 280, -2.5, 30], [470, 410, 380, 220, 1.5, 28]] },
   4: { h: 720, head: 52, slots: [[470, 0, 340, 280, -2, 28], [850, 40, 260, 320, 1.8, 26], [10, 210, 380, 260, 1.5, 28], [450, 390, 360, 240, -1.2, 28]] },

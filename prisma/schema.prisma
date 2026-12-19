@@ -37,6 +37,7 @@ model User {
   budgetMin     Int? // 人均 AUD
   budgetMax     Int?
 
+  prefSlots   String?
   emailNotify Boolean @default(true) // 接收成局、定时间等邮件通知
 
   sessions          Session[]

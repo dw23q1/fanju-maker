@@ -9,7 +9,9 @@ const newToken = () => crypto.randomUUID();
 export function AddressInput({
   defaultName = "",
   defaultAddress = "",
+  lang = "zh",
 }: {
+  lang?: "zh" | "en";
   defaultName?: string;
   defaultAddress?: string;
 }) {
@@ -84,7 +86,7 @@ export function AddressInput({
   return (
     <div>
       <label className="label" htmlFor="address">
-        地址
+        {lang === "en" ? "Address" : "地址"}
       </label>
       <div className="relative">
         <input
@@ -113,7 +115,7 @@ export function AddressInput({
             }
             if (e.key === "Escape") setOpen(false);
           }}
-          placeholder="输入地点名或地址，比如 Fisher Library"
+          placeholder={lang === "en" ? "Type a place or address, e.g. Fisher Library" : "输入地点名或地址，比如 Fisher Library"}
           className="field"
           role="combobox"
           aria-expanded={open}
@@ -151,7 +153,7 @@ export function AddressInput({
               </li>
             ))}
             <li className="px-4 pb-1 pt-2 text-right text-[10px] text-muted">
-              Google 地图提供
+              {lang === "en" ? "Powered by Google Maps" : "Google 地图提供"}
             </li>
           </ul>
         )}
