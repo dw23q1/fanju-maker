@@ -156,9 +156,6 @@ export function AddressInput({
           </ul>
         )}
       </div>
-      <p className="mt-1 text-xs text-muted">
-        只能是公共场所，不能是私人住址。
-      </p>
     </div>
   );
 }
