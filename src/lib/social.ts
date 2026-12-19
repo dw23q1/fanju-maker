@@ -1,6 +1,7 @@
 import "server-only";
 import { ABSENCE_LIMIT } from "./constants";
 import { db } from "./db";
+import { parseSlots, slotOf } from "./slots";
 import { avoidSet, departureTime, isLateCancel, mutualAgain } from "./rules";
 import { MIN_TO_DEPART } from "./constants";
 
@@ -44,6 +45,8 @@ export async function getAbsences(userId: string) {
   });
   const lateCancels = cancelled.filter((m) => {
     const othersActive = m.meetup.members.filter((x) => !x.cancelledAt || x.cancelledAt > m.cancelledAt!).length;
+    // “人齐再定”的局：最后定的时间不在 TA 加入时勾的时段里，退出不算缺席
+    if (m.meetup.flexSlots && m.meetup.startsAt && !parseSlots(m.slots).includes(slotOf(m.meetup.startsAt))) return false;
     return !m.removedAt && isLateCancel(departureTime(m.meetup), m.cancelledAt!, othersActive >= MIN_TO_DEPART);
   });
 

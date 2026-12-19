@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createMeetup } from "@/app/actions";
 import { SubmitButton } from "./SubmitButton";
 import { AddressInput } from "./AddressInput";
+import { SlotGrid } from "./SlotGrid";
 import { Avatar } from "./ui";
 
 type Props = {
@@ -18,7 +19,7 @@ type Props = {
 };
 
 export function NewMeetupForm(p: Props) {
-  const [timeMode, setTimeMode] = useState<"fixed" | "poll">(p.defaultPrivate ? "poll" : "fixed");
+  const [timeMode, setTimeMode] = useState<"fixed" | "poll" | "flex">(p.defaultPrivate ? "poll" : "fixed");
   const [options, setOptions] = useState(["", ""]);
   const [isPublic, setIsPublic] = useState(!p.defaultPrivate);
   const [category, setCategory] = useState(p.defaultCategory ?? "FOOD");
@@ -82,14 +83,20 @@ export function NewMeetupForm(p: Props) {
       <fieldset className="card space-y-4">
         <legend className="px-1 text-sm font-bold text-chili">什么时候</legend>
         <input type="hidden" name="timeMode" value={timeMode} />
-        <div className="grid grid-cols-2 gap-2 rounded-full bg-sesame p-1 text-sm">
-          {(["fixed", "poll"] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setTimeMode(m)} className={`rounded-full py-2 font-semibold ${timeMode === m ? "bg-paper shadow" : "text-muted"}`}>
-              {m === "fixed" ? "时间已定" : "发起投票选时间"}
+        <div className="grid grid-cols-3 gap-1 rounded-full bg-sesame p-1 text-sm">
+          {(["fixed", "poll", "flex"] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={timeMode === m} onClick={() => setTimeMode(m)} className={`rounded-full py-2 font-semibold ${timeMode === m ? "bg-paper shadow" : "text-muted"}`}>
+              {m === "fixed" ? "时间已定" : m === "poll" ? "投票选时间" : "人齐再定"}
             </button>
           ))}
         </div>
-        {timeMode === "fixed" ? (
+        {timeMode === "flex" ? (
+          <div>
+            <p className="label">你方便的时段（可多选）</p>
+            <SlotGrid />
+            <p className="mt-3 text-xs leading-relaxed text-muted">帖子长期有效，加入的人只能在这些时段里选自己方便的。人差不多了你再发车，发车时一起定具体时间。</p>
+          </div>
+        ) : timeMode === "fixed" ? (
           <div>
             <label className="label" htmlFor="startsAt">开始时间（悉尼时间）</label>
             <input id="startsAt" name="startsAt" type="datetime-local" required className="field" />

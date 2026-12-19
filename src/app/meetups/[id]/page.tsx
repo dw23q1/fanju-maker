@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import {
   cancelMeetup,
+  departFlex,
   departMeetup,
+  flexToPoll,
   joinMeetup,
   leaveMeetup,
   removeMember,
@@ -14,6 +16,7 @@ import {
 } from "@/app/actions";
 import { CopyLink } from "@/components/CopyLink";
 import { MemberCard, type CardMember } from "@/components/MemberCard";
+import { SlotGrid } from "@/components/SlotGrid";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Avatar, budgetText, Notice, Section } from "@/components/ui";
 import { appUrl, getCurrentUser } from "@/lib/auth";
@@ -24,7 +27,8 @@ import { parseList } from "@/lib/json";
 import { active, canSee, canSeeCards, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
 import { isProfileComplete } from "@/lib/profile";
 import { commonGround, hasStarted, PHASE_LABEL } from "@/lib/rules";
-import { formatCardTime, formatTime } from "@/lib/time";
+import { parseSlots, slotCounts, slotOf, slotSummary, suggestTimes } from "@/lib/slots";
+import { formatCardTime, formatTime, parseLocal } from "@/lib/time";
 
 export default async function MeetupPage({
   params,
@@ -83,6 +87,14 @@ export default async function MeetupPage({
   const myVotes = new Map(m.pollOptions.flatMap((o) => o.votes.filter((v) => v.voterKey === voterKey).map((v) => [o.id, v.value])));
 
   const recruiting = phase === "PLANNING" || phase === "OPEN";
+  // “人齐再定”：发起人给出每周方便的时段，加入的人在里面勾，发车时一起定具体时间
+  const hostSlots = parseSlots(m.flexSlots);
+  const isFlex = hostSlots.length > 0 && !m.startsAt;
+  const flexDepart = isFlex && isHost && m.pollOptions.length === 0 && recruiting;
+  const slotsOf = (x: (typeof members)[number]) => parseSlots(x.slots);
+  const counts = slotCounts(hostSlots, members.map(slotsOf));
+  const suggestions = flexDepart ? suggestTimes(hostSlots, members.map(slotsOf), now, 3) : [];
+  const excused = Boolean(me && m.flexSlots && m.startsAt && !parseSlots(me.slots).includes(slotOf(m.startsAt)));
   const canJoin = !me && recruiting && hasRoom(m, members.length);
   const loginNext = `/login?next=${encodeURIComponent(`/meetups/${id}${token ? `?t=${token}` : ""}`)}`;
 
@@ -113,7 +125,7 @@ export default async function MeetupPage({
               <p className="truncate text-[15px] font-bold">{m.host.nickname}</p>
               <p className="truncate text-xs text-muted">{m.mode === "SYSTEM" ? "系统凑局" : "发起人"}{m.host.bio ? ` · ${m.host.bio}` : ""}</p>
             </div>
-            <span className="ml-auto shrink-0 rounded-full bg-sesame px-3 py-1 text-xs font-bold">{PHASE_LABEL[phase]}</span>
+            <span className="ml-auto shrink-0 rounded-full bg-sesame px-3 py-1 text-xs font-bold">{isFlex && phase === "PLANNING" ? "人齐再定" : PHASE_LABEL[phase]}</span>
           </div>
 
           <h1 className="mt-6 text-[26px] font-black leading-snug">{m.title}</h1>
@@ -121,7 +133,7 @@ export default async function MeetupPage({
           <ul className="mt-5 space-y-3.5 text-[15px]">
             <li className="flex gap-3">
               <Icon name="clock" size={20} className="mt-0.5 shrink-0 text-muted" />
-              <span>{m.startsAt ? formatCardTime(m.startsAt, "zh") : <>时间还在投票，<a href="#poll" className="font-bold text-chili underline underline-offset-4">去选时间</a></>}</span>
+              <span>{m.startsAt ? formatCardTime(m.startsAt, "zh") : isFlex && m.pollOptions.length === 0 ? <>{slotSummary(hostSlots)}<span className="block text-sm text-muted">人齐再定：发起人发车时一起定具体时间</span></> : <>时间还在投票，<a href="#poll" className="font-bold text-chili underline underline-offset-4">去选时间</a></>}</span>
             </li>
             <li className="flex gap-3">
               <Icon name={m.isOnline ? "screen" : "pin"} size={20} className="mt-0.5 shrink-0 text-muted" />
@@ -181,9 +193,25 @@ export default async function MeetupPage({
           )}
 
           {/* 主要操作：手机版固定在底部 */}
-          <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t border-line bg-white/95 px-5 py-3 backdrop-blur lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0">
+          <div
+            className={
+              user && canJoin && isFlex
+                ? "mt-8" // 要勾时段，表单比较高，不固定在底部
+                : "fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t border-line bg-white/95 px-5 py-3 backdrop-blur lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0"
+            }
+          >
             {!user && canJoin && <Link href={loginNext} className="btn h-12 w-full text-base">加入</Link>}
-            {user && canJoin && (
+            {user && canJoin && isFlex && (
+              <form action={joinMeetup.bind(null, id, token)} className="space-y-4 rounded-2xl border border-line p-5">
+                <div>
+                  <p className="text-[15px] font-bold">选你方便的时段（至少 1 个）</p>
+                  <p className="mt-0.5 text-xs text-muted">斜线是发起人不方便的时间</p>
+                </div>
+                <SlotGrid enabled={hostSlots} />
+                <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? "加入" : "填完资料后加入"}</SubmitButton>
+              </form>
+            )}
+            {user && canJoin && !isFlex && (
               <form action={joinMeetup.bind(null, id, token)}>
                 <SubmitButton className="btn h-12 w-full text-base">{isProfileComplete(user) ? "加入" : "填完资料后加入"}</SubmitButton>
               </form>
@@ -196,7 +224,13 @@ export default async function MeetupPage({
               ) : (
                 <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">等人加入后就能发车</p>
               ))}
-            {isHost && phase === "PLANNING" && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">先在下面定好时间</p>}
+            {flexDepart &&
+              (members.length >= MIN_TO_DEPART ? (
+                <a href="#depart" className="btn h-12 w-full text-base lg:hidden">发车，定时间</a>
+              ) : (
+                <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">等人加入后就能发车</p>
+              ))}
+            {isHost && phase === "PLANNING" && !flexDepart && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">先在下面定好时间</p>}
             {me && !isHost && recruiting && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">你已加入，等发起人发车</p>}
             {me && phase === "FORMED" && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] font-bold">已发车</p>}
             {!me && recruiting && !canJoin && <p className="flex h-12 items-center justify-center rounded-full bg-sesame text-[15px] text-muted">人满了</p>}
@@ -207,8 +241,49 @@ export default async function MeetupPage({
           </div>
           {me && !hasStarted(m.startsAt) && !(isHost && m.mode === "USER") && (recruiting || phase === "FORMED") && (
             <form action={leaveMeetup.bind(null, id)} className="mt-3 text-center">
-              <button className="btn-link">退出{phase === "FORMED" ? "（已发车，退出会记一次缺席）" : ""}</button>
+              <button className="btn-link">退出{phase === "FORMED" ? (excused ? "（这个时间你没选，退出不记缺席）" : "（已发车，退出会记一次缺席）") : ""}</button>
             </form>
+          )}
+
+          {flexDepart && members.length >= MIN_TO_DEPART && (
+            <section id="depart" className="mt-8 scroll-mt-24 rounded-2xl border border-line p-5">
+              <h2 className="text-[15px] font-bold">发车：定一个时间</h2>
+              <p className="mb-4 mt-0.5 text-sm text-muted">{members.length} 人已加入，各时段方便的人数</p>
+              <SlotGrid enabled={hostSlots} counts={counts} total={members.length} />
+              <p className="mb-2 mt-6 text-sm font-semibold">建议时间</p>
+              <form action={departFlex.bind(null, id)} className="space-y-2">
+                {suggestions.map((sg, i) => {
+                  const missing = members.filter((x) => !slotsOf(x).includes(sg.slot));
+                  return (
+                    <button key={sg.at} name="startsAt" value={sg.at} className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition hover:bg-sesame ${i === 0 ? "border-2 border-accent" : "border border-line"}`}>
+                      <span className="min-w-0">
+                        <span className="font-bold">{formatCardTime(parseLocal(sg.at)!, "zh")}</span>
+                        <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${i === 0 ? "bg-accent font-bold text-white" : "bg-sesame text-muted"}`}>{sg.count}/{members.length} 人方便</span>
+                        {missing.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted">{missing.map((x) => x.user.nickname).join("、")} 不方便</span>}
+                      </span>
+                      <span className="shrink-0 text-sm font-bold text-chili">发车</span>
+                    </button>
+                  );
+                })}
+              </form>
+              <form action={departFlex.bind(null, id)} className="mt-4">
+                <label className="mb-1.5 block text-sm font-semibold" htmlFor="customStart">或者自己选时间</label>
+                <div className="flex gap-2">
+                  <input id="customStart" name="startsAt" type="datetime-local" required className="field min-w-0" />
+                  <SubmitButton className="btn-ghost shrink-0">发车</SubmitButton>
+                </div>
+              </form>
+              <p className="mt-3 text-xs leading-relaxed text-muted">发车后通知所有人，帖子从广场消失。这个时间没勾过的人可以直接退出，不记缺席。</p>
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm font-semibold text-chili">拿不准？选 2–3 个时间让大家投票</summary>
+                <form action={flexToPoll.bind(null, id)} className="mt-3 space-y-2">
+                  {[0, 1, 2].map((i) => (
+                    <input key={i} name="option" type="datetime-local" required={i < 2} defaultValue={suggestions[i]?.at} aria-label={`候选时间 ${i + 1}`} className="field" />
+                  ))}
+                  <SubmitButton className="btn-ghost w-full">发起投票</SubmitButton>
+                </form>
+              </details>
+            </section>
           )}
 
           <div className="mt-10 space-y-2">

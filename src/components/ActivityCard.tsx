@@ -2,6 +2,7 @@ import Link from "next/link";
 import { categoryOf } from "@/lib/constants";
 import type { Lang } from "@/lib/lang";
 import { t } from "@/lib/lang";
+import { parseSlots, slotSummary } from "@/lib/slots";
 import { formatCardTime } from "@/lib/time";
 import { Icon } from "./Icon";
 import { Avatar } from "./ui";
@@ -14,6 +15,8 @@ export type CardItem = {
   restaurant: string;
   area: string;
   startsAt: Date | null;
+  /** “人齐再定”的局：发起人方便的时段 JSON */
+  flexSlots?: string | null;
   host: { nickname: string | null; avatarUrl: string | null };
   // 已加入的人（含贴主），按加入顺序
   people: { nickname: string | null; avatarUrl: string | null }[];
@@ -47,7 +50,7 @@ export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, cl
         style={{ "--ratio": ratio ?? RATIOS[indexOf(m.id)], "--ratio-m": ratio ?? MOBILE_RATIOS[indexOf(m.id)], background: cat.tint } as React.CSSProperties}
       >
         <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#3a3836]">
-          <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : L.tbd}</span>
+          <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : m.flexSlots ? slotSummary(parseSlots(m.flexSlots), lang) : L.tbd}</span>
           <span className="flex shrink-0 gap-1.5 whitespace-nowrap">
             {m.isOnline && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-ink">{L.online}</span>}
             {mine && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-white">{mine === "host" ? L.mine : L.joinedBadge}</span>}

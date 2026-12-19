@@ -90,6 +90,7 @@ model Meetup {
   minSize    Int       @default(4)
   maxSize    Int? // 人数上限，可不填 = 不限
   startsAt   DateTime? // 投票未定时为空
+  flexSlots  String? // “人齐再定”：发起人方便的每周时段 JSON，如 ["0-2","4-2"]（周一=0，上午0/下午1/晚上2）
   note       String?
 
   // isPublic=false：熟人复约，只有被邀请的人和拿到邀请链接的人能看到（F13）
@@ -132,6 +133,7 @@ model MeetupMember {
   confirmedAt DateTime? // F9 成局后确认出席
   cancelledAt DateTime?
   removedAt   DateTime? // 发起人在发车前把 TA 移出；移出后不能再加入，也不计缺席
+  slots       String? // “人齐再定”的局：加入时勾的方便时段 JSON
   meetup      Meetup    @relation(fields: [meetupId], references: [id], onDelete: Cascade)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

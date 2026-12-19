@@ -19,7 +19,7 @@ async function sendAll(users: Recipient[], subject: string, lines: (name: string
   }
 }
 
-export type NoticeType = "JOINED" | "INVITED" | "FORMED" | "TIME" | "CANCELLED" | "ENDED";
+export type NoticeType = "JOINED" | "INVITED" | "FORMED" | "TIME" | "CANCELLED" | "ENDED" | "VOTE";
 
 /** 站内通知：写进数据库，铃铛上出红点。失败不影响主流程。 */
 export async function pushInApp(userIds: string[], type: NoticeType, meetupId: string, actorId?: string) {

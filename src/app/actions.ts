@@ -28,6 +28,7 @@ import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { areaFromAddress } from "@/lib/places";
+import { parseSlots } from "@/lib/slots";
 import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
@@ -144,6 +145,7 @@ export async function createMeetup(formData: FormData) {
   const timeMode = s("timeMode", 10);
   let startsAt: Date | null = null;
   let options: Date[] = [];
+  let flexSlots: string[] = [];
   if (timeMode === "poll") {
     options = formData
       .getAll("option")
@@ -151,6 +153,9 @@ export async function createMeetup(formData: FormData) {
       .filter((d): d is Date => Boolean(d && d > new Date()));
     options = [...new Map(options.map((d) => [d.getTime(), d])).values()];
     if (options.length < 2) fail("/meetups/new", "投票至少要 2 个将来的候选时间");
+  } else if (timeMode === "flex") {
+    flexSlots = parseSlots(formData.getAll("slot").map(String));
+    if (!flexSlots.length) fail("/meetups/new", "至少勾一个你方便的时段");
   } else {
     startsAt = parseLocal(s("startsAt", 20));
     if (!startsAt || startsAt <= new Date()) fail("/meetups/new", "请选一个将来的时间");
@@ -172,9 +177,10 @@ export async function createMeetup(formData: FormData) {
       maxSize,
       minSize: MIN_TO_DEPART,
       startsAt,
+      flexSlots: flexSlots.length ? JSON.stringify(flexSlots) : null,
       note: s("note", 200) || null,
       isPublic,
-      members: { create: { userId: user.id, confirmedAt: new Date() } },
+      members: { create: { userId: user.id, confirmedAt: new Date(), slots: flexSlots.length ? JSON.stringify(flexSlots) : null } },
       invites: { create: invitees.map((userId) => ({ userId })) },
       pollOptions: { create: options.map((d) => ({ startsAt: d })) },
     },
@@ -200,15 +206,24 @@ async function joinError(meetupId: string, userId: string, token?: string | null
   return null;
 }
 
-export async function joinMeetup(meetupId: string, token: string | null) {
+export async function joinMeetup(meetupId: string, token: string | null, formData?: FormData) {
   const back = `/meetups/${meetupId}${token ? `?t=${token}` : ""}`;
   const user = await requireProfile(back);
   const err = await joinError(meetupId, user.id, token);
   if (err) fail(back, err);
+  // “人齐再定”的局：加入时要在发起人的时段里勾至少一个
+  const flex = await db.meetup.findUnique({ where: { id: meetupId }, select: { flexSlots: true } });
+  const hostSlots = parseSlots(flex?.flexSlots);
+  let slots: string | null = null;
+  if (hostSlots.length) {
+    const mine = parseSlots((formData?.getAll("slot") ?? []).map(String)).filter((k) => hostSlots.includes(k));
+    if (!mine.length) fail(back, "至少选一个你方便的时段");
+    slots = JSON.stringify(mine);
+  }
   await db.meetupMember.upsert({
     where: { meetupId_userId: { meetupId, userId: user.id } },
-    create: { meetupId, userId: user.id },
-    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date() },
+    create: { meetupId, userId: user.id, slots },
+    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date(), slots },
   });
   const host = await db.meetup.findUnique({ where: { id: meetupId }, select: { hostId: true } });
   if (host) await pushInApp([host.hostId], "JOINED", meetupId, user.id);
@@ -245,6 +260,39 @@ export async function departMeetup(meetupId: string) {
   await notifyIfFormed(meetupId);
   revalidatePath(back);
   redirect(`${back}?departed=1`);
+}
+
+/** “人齐再定”的局发车：发起人选定具体时间，同时发车。这个时间没勾过的人退出不记缺席。 */
+export async function departFlex(meetupId: string, formData: FormData) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id) fail(back, "只有发起人能发车");
+  if (!m!.flexSlots || m!.startsAt || m!.departedAt || m!.cancelled) fail(back, "现在不能发车");
+  if (active(m!.members).length < MIN_TO_DEPART) fail(back, "至少还要有 1 个人加入才能发车");
+  const startsAt = parseLocal(String(formData.get("startsAt") ?? ""));
+  if (!startsAt || startsAt <= new Date()) fail(back, "请选一个将来的时间");
+  await db.meetup.update({ where: { id: meetupId }, data: { startsAt, departedAt: new Date() } });
+  await notifyIfFormed(meetupId);
+  revalidatePath(back);
+  redirect(`${back}?departed=1`);
+}
+
+/** 拿不准时：发起人挑 2–3 个具体时间，让已加入的人再投一次票（之后按普通投票流程定时间、发车）。 */
+export async function flexToPoll(meetupId: string, formData: FormData) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id || !m.flexSlots || m.startsAt) fail(back, "现在不能发起投票");
+  let options = formData
+    .getAll("option")
+    .map((v) => parseLocal(String(v)))
+    .filter((d): d is Date => Boolean(d && d > new Date()));
+  options = [...new Map(options.map((d) => [d.getTime(), d])).values()].slice(0, 3);
+  if (options.length < 2) fail(back, "投票至少要 2 个将来的时间");
+  await db.pollOption.createMany({ data: options.map((d) => ({ meetupId, startsAt: d })) });
+  await pushInApp(active(m!.members).map((x) => x.userId), "VOTE", meetupId, user.id);
+  redirect(`${back}#poll`);
 }
 
 /** 发起人在发车前把某人移出；被移出的人不能再加入，也不计缺席。 */
