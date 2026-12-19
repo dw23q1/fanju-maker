@@ -26,16 +26,25 @@ const MOBILE_RATIOS = ["4 / 5", "3 / 4", "2 / 3"];
 const indexOf = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % RATIOS.length;
 
 /** 广场卡片：封面写做什么，下面写在哪、谁发起、谁已经来了（头像叠在一起）。没有照片时用分类色 + 大字自动生成封面。 */
-export function ActivityCard({ m, lang, demo = false, mine }: { m: CardItem; lang: Lang; demo?: boolean; mine?: "host" | "member" }) {
+export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, className = "mb-9 lg:mb-7" }: {
+  m: CardItem;
+  lang: Lang;
+  demo?: boolean;
+  mine?: "host" | "member";
+  /** 画板排版时指定封面比例和标题字号 */
+  ratio?: string;
+  titleSize?: number;
+  className?: string;
+}) {
   const L = t(lang);
   const cat = categoryOf(m.category);
   const shown = m.people.slice(0, 4);
   const more = m.people.length - shown.length;
   return (
-    <Link href={demo ? "/meetups/new" : `/meetups/${m.id}`} className="group mb-9 block break-inside-avoid lg:mb-7">
+    <Link href={demo ? "/meetups/new" : `/meetups/${m.id}`} className={`group block break-inside-avoid ${className}`}>
       <div
-        className="flex aspect-[var(--ratio-m)] flex-col justify-between rounded-2xl p-4 sm:aspect-[var(--ratio)]"
-        style={{ "--ratio": RATIOS[indexOf(m.id)], "--ratio-m": MOBILE_RATIOS[indexOf(m.id)], background: cat.tint } as React.CSSProperties}
+        className="cover flex aspect-[var(--ratio-m)] flex-col justify-between rounded-2xl p-4 sm:aspect-[var(--ratio)]"
+        style={{ "--ratio": ratio ?? RATIOS[indexOf(m.id)], "--ratio-m": ratio ?? MOBILE_RATIOS[indexOf(m.id)], background: cat.tint } as React.CSSProperties}
       >
         <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#3a3836]">
           <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : L.tbd}</span>
@@ -45,7 +54,7 @@ export function ActivityCard({ m, lang, demo = false, mine }: { m: CardItem; lan
             {demo && <span className="rounded-full bg-white/60 px-2.5 py-0.5 text-xs text-[#3a3836]">{L.demo}</span>}
           </span>
         </div>
-        <p className="line-clamp-3 text-[17px] font-black sm:text-[26px] leading-[1.15] tracking-tight text-ink group-hover:underline">{m.title}</p>
+        <p style={titleSize ? { fontSize: titleSize } : undefined} className="line-clamp-3 text-[17px] font-black sm:text-[26px] leading-[1.15] tracking-tight text-ink group-hover:underline">{m.title}</p>
       </div>
       <p className="mx-0.5 mb-2.5 mt-3 flex items-center gap-1 text-[13px] text-muted">
         <Icon name={m.isOnline ? "screen" : "pin"} size={14} stroke={2} className="shrink-0" />

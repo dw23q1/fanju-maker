@@ -2,6 +2,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { notifyDeparted, notifyEnded } from "@/lib/notify";
 import { ActivityCard } from "@/components/ActivityCard";
+import { BoardFeed } from "@/components/BoardFeed";
 import { FeedTabs } from "@/components/FeedTabs";
 import { Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
@@ -82,9 +83,10 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     .filter((m) => !hardFilter || tab !== "nearby" || myAreas.length === 0 || myAreas.includes(m.area))
     .sort((a, b) => (tab === "nearby" ? score(b) - score(a) : 0) || (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity));
 
-  // 刚上线真实帖子少：不足 6 条时，在真实帖子后面补示例卡片（标“示例”）；搜索时不补
+  // 真实帖子 1–5 个：画板排版（不补示例）；0 个：示例卡片；6 个以上：瀑布流
+  const board = !q && feed.length >= 1 && feed.length <= 5;
   const demos =
-    !q && feed.length < 6
+    !q && feed.length === 0
       ? demoCards(now)
           .filter((m) => visibleIn(lang, m))
           .filter((m) => (tab === "nearby" ? !m.isOnline : tab === "online" ? m.isOnline : m.category === tab))
@@ -122,7 +124,13 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
           </p>
         )}
 
-        {feed.length || demos.length ? (
+        {board ? (
+          <BoardFeed
+            lang={lang}
+            scope={tab === "nearby" ? L.boardScopeAll : tabs.find((x) => x.key === tab)!.label}
+            items={feed.map((m) => ({ mine: mineOf(m), m: { ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } } }))}
+          />
+        ) : feed.length || demos.length ? (
           <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
             {feed.map((m) => (
               <ActivityCard key={m.id} lang={lang} mine={mineOf(m)} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
