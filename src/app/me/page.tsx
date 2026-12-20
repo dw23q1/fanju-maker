@@ -104,7 +104,6 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
 
       <div className="mb-6 flex flex-wrap gap-2">
         <Link href="/friends" className="btn-ghost">饭友</Link>
-        <Link href="/match" className="btn-ghost">帮我凑饭局</Link>
       </div>
 
       {/* F11 饭局日志 */}
