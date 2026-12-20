@@ -27,10 +27,11 @@ export function DayCircles({
   size?: "md" | "lg";
 }) {
   const D = DAYS[lang];
-  const dim = size === "lg" ? "size-12 text-lg sm:size-[52px]" : "size-10 text-[15px]";
+  // 7 个圆圈永远排一行：按容器宽度平分，最大不超过设定尺寸
+  const dim = size === "lg" ? "aspect-square w-full max-w-[52px] text-base sm:text-lg" : "aspect-square w-full max-w-10 text-[15px]";
   return (
     <div className="space-y-4">
-      <div className={`flex flex-wrap ${size === "lg" ? "gap-2.5 sm:gap-3" : "gap-2"}`}>
+      <div className={`grid grid-cols-7 justify-items-center ${size === "lg" ? "max-w-[436px] gap-1.5 sm:gap-3" : "max-w-[328px] gap-1.5 sm:gap-2"}`}>
         {D.map((d, i) => {
           const can = !enabledDays || enabledDays.includes(i);
           const label = lang === "zh" ? `周${d}` : d;

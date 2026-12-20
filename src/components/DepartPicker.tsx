@@ -50,7 +50,7 @@ export function DepartPicker(p: Props) {
 
   return (
     <form action={p.action} className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+      <div className="grid max-w-[328px] grid-cols-7 justify-items-center gap-1.5 sm:gap-2">
         {D.map((d, i) => {
           const can = p.hostDays.includes(i);
           return (
@@ -63,7 +63,7 @@ export function DepartPicker(p: Props) {
                 setDay(i);
                 setDate(p.dates[i]?.[0] ?? "");
               }}
-              className={`relative grid size-10 place-items-center rounded-full text-[15px] font-bold transition-colors ${
+              className={`relative grid aspect-square w-full max-w-10 place-items-center rounded-full text-[15px] font-bold transition-colors ${
                 !can ? "border-2 border-dashed border-line text-line" : day === i ? "bg-accent text-white shadow-[0_4px_12px_rgba(255,90,31,.35)]" : "border-2 border-accent text-accent hover:bg-[#FFF1EB]"
               }`}
             >
