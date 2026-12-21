@@ -1,4 +1,4 @@
-// 界面语言：只切换界面文字；帖子按“有没有汉字”分到中文或英文广场（Daniel 2026-12-18 定的规则）。
+// 界面语言：只切换界面文字；帖子目前中英文广场共享（2026-12-21），分流开关见 visibleIn。
 // 纯函数，方便单元测试。
 
 export type Lang = "zh" | "en";
@@ -16,8 +16,12 @@ export function postLang(m: { title: string; note?: string | null }): Lang {
   return hasHan(`${m.title} ${m.note ?? ""}`) ? "zh" : "en";
 }
 
-/** 中文界面只看中文帖，英文界面只看英文帖。 */
-export const visibleIn = (lang: Lang, m: { title: string; note?: string | null }) => postLang(m) === lang;
+/**
+ * 帖子在哪个界面可见。2026-12-21 Daniel：中英文广场“目前先共享”，两种界面都显示全部帖子。
+ * 想恢复分流时把 SPLIT_FEEDS 改成 true（中文界面只看中文帖，英文界面只看英文帖）。
+ */
+const SPLIT_FEEDS = false;
+export const visibleIn = (lang: Lang, m: { title: string; note?: string | null }) => !SPLIT_FEEDS || postLang(m) === lang;
 
 const DICT = {
   zh: {

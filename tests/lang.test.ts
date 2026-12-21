@@ -18,9 +18,9 @@ describe("postLang / visibleIn", () => {
     const zh = { title: "读书会" };
     const en = { title: "Book club" };
     expect(visibleIn("zh", zh)).toBe(true);
-    expect(visibleIn("zh", en)).toBe(false);
+    expect(visibleIn("zh", en)).toBe(true); // 目前中英文共享
     expect(visibleIn("en", en)).toBe(true);
-    expect(visibleIn("en", zh)).toBe(false);
+    expect(visibleIn("en", zh)).toBe(true);
   });
 });
 
