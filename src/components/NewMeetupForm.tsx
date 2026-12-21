@@ -32,7 +32,6 @@ const COPY = {
     category: "分类",
     title: "标题",
     titlePh: "周五 CBD 川菜局，能吃辣的来 / 期末周图书馆互相监督",
-    titleHint: "标题或说明里有中文，就只出现在中文广场；全英文就只出现在英文广场。",
     offline: "线下",
     online: "线上",
     platform: "平台",
@@ -68,7 +67,6 @@ const COPY = {
     category: "Category",
     title: "Title",
     titlePh: "Friday dumplings in the CBD / Library study session before finals",
-    titleHint: "Posts with no Chinese characters show in the English feed; posts with Chinese show in the Chinese feed.",
     offline: "In person",
     online: "Online",
     platform: "Platform",
@@ -176,7 +174,6 @@ export function NewMeetupForm(p: Props) {
         <div>
           <label className="label" htmlFor="title">{C.title}</label>
           <input id="title" name="title" required maxLength={40} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={C.titlePh} className="field" />
-          <p className="mt-1 text-xs text-muted">{C.titleHint}</p>
         </div>
         <div>
           <input type="hidden" name="isOnline" value={online ? "1" : ""} />
