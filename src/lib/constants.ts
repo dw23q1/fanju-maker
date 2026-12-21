@@ -28,8 +28,12 @@ export const GROUP_MIN = 4;
 export const GROUP_MAX = 6;
 // 饭局开始后多久视为结束，进入“想不想再见”环节
 export const MEAL_DURATION_HOURS = 3;
-// 开局前多少小时以上取消不计缺席（F9）
-export const FREE_CANCEL_HOURS = 24;
+// 发车：发起人随时可以发车；没手动发车的，开始前这么多小时自动发车（Daniel 2026-12-18）
+export const AUTO_DEPART_HOURS = 2;
+// 发车至少要有几个人（发起人 + 1）
+export const MIN_TO_DEPART = 2;
+// 人数上限可不填；填的话在这个范围内
+export const MAX_SIZE_RANGE = [2, 30] as const;
 // 缺席记录达到几次后限制报名陌生人饭局（F9）
 export const ABSENCE_LIMIT = 2;
 
@@ -39,3 +43,20 @@ export const RATING_LABEL = {
   NEVER: "不想再见",
 } as const;
 export type RatingValue = keyof typeof RATING_LABEL;
+
+// 活动分类：不只是吃饭，任何合法的组局都可以（2026-12 设计改版）
+export const CATEGORIES = [
+  { key: "FOOD", zh: "吃饭", en: "Food", tint: "#FFD9C7" },
+  { key: "STUDY", zh: "学习", en: "Study", tint: "#D6DCFF" },
+  { key: "SPORTS", zh: "运动", en: "Sports", tint: "#C8F0DA" },
+  { key: "OUTING", zh: "出去玩", en: "Outings", tint: "#FFE98A" },
+  { key: "SHOWS", zh: "看展演出", en: "Shows", tint: "#D6DCFF" },
+  { key: "GAMES", zh: "桌游", en: "Board games", tint: "#FFE98A" },
+  { key: "TALK", zh: "分享会", en: "Talks", tint: "#C8F0DA" },
+  { key: "OTHER", zh: "其他", en: "Other", tint: "#FFD9C7" },
+] as const;
+export type CategoryKey = (typeof CATEGORIES)[number]["key"];
+export const categoryOf = (key: string) => CATEGORIES.find((c) => c.key === key) ?? CATEGORIES[CATEGORIES.length - 1];
+
+// 线上活动的区域和地址统一写成这个值
+export const ONLINE_AREA = "线上";

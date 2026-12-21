@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-export function CopyLink({ url, label = "复制邀请链接" }: { url: string; label?: string }) {
+export function CopyLink({ url, label = "复制邀请链接", copied = "已复制" }: { url: string; label?: string; copied?: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="flex items-center gap-2">
@@ -15,7 +15,7 @@ export function CopyLink({ url, label = "复制邀请链接" }: { url: string; l
           setTimeout(() => setDone(false), 1500);
         }}
       >
-        {done ? "已复制" : label}
+        {done ? copied : label}
       </button>
     </div>
   );

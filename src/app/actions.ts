@@ -17,17 +17,21 @@ import {
   requireProfile,
   requireUser,
 } from "@/lib/auth";
-import { AGE_RANGES, AREAS, CUISINES, GROUP_MAX, GROUP_MIN, THEMES } from "@/lib/constants";
+import { AGE_RANGES, AREAS, CATEGORIES, MAX_SIZE_RANGE, MIN_TO_DEPART, ONLINE_AREA } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
-import { active, canSee, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
-import { isProfileComplete } from "@/lib/profile";
+import { active, canSee, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
+import { afterLogin, hasOwnPhoto, isProfileComplete } from "@/lib/profile";
 import { hasStarted } from "@/lib/rules";
 import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
-import { notifyIfFormed, notifyInvited, notifyTimePicked } from "@/lib/notify";
+import { areaFromAddress } from "@/lib/places";
+import { parseSlots, slotsFromForm } from "@/lib/slots";
+import { getLang } from "@/lib/i18n";
+import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
+import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
 const fail = (path: string, msg: string): never => {
   const sep = path.includes("?") ? "&" : "?";
@@ -39,6 +43,13 @@ const safeNext = (v: FormDataEntryValue | null) => {
   return s.startsWith("/") && !s.startsWith("//") ? s : "/meetups";
 };
 
+/** 切换界面语言（中文 / EN），一年有效。 */
+export async function setLang(formData: FormData) {
+  const lang = parseLang(String(formData.get("lang") ?? ""));
+  (await cookies()).set(LANG_COOKIE, lang, { path: "/", sameSite: "lax", maxAge: 365 * 86400 });
+  redirect(safeNext(formData.get("back")));
+}
+
 /* ---------------- 登录 ---------------- */
 
 export async function devLogin(formData: FormData) {
@@ -47,7 +58,7 @@ export async function devLogin(formData: FormData) {
   if (!z.email().safeParse(email).success) fail("/login", "邮箱格式不对");
   const user = await findOrCreateUser({ email });
   await createSession(user.id);
-  redirect(safeNext(formData.get("next")));
+  redirect(afterLogin(user, safeNext(formData.get("next"))));
 }
 
 export async function emailLogin(formData: FormData) {
@@ -77,16 +88,9 @@ export async function logout() {
 
 /* ---------------- F1–F3 资料与偏好 ---------------- */
 
-const pick = <T extends readonly string[]>(values: string[], allowed: T) =>
-  values.filter((v) => (allowed as readonly string[]).includes(v));
-
 export async function saveProfile(formData: FormData) {
   const user = await requireUser("/profile");
   const text = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
-  const num = (k: string) => {
-    const n = Number(formData.get(k));
-    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
-  };
   const tags = String(formData.get("tags") ?? "")
     .split(/[,，、\s]+/)
     .map((t) => t.trim())
@@ -95,10 +99,6 @@ export async function saveProfile(formData: FormData) {
   const ageRange = text("ageRange", 10);
   const avatarRaw = String(formData.get("avatarUrl") ?? "");
   const avatarUrl = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarRaw) && avatarRaw.length < 300_000 ? avatarRaw : avatarRaw ? undefined : null;
-  let budgetMin = num("budgetMin");
-  let budgetMax = num("budgetMax");
-  if (budgetMin && budgetMax && budgetMin > budgetMax) [budgetMin, budgetMax] = [budgetMax, budgetMin];
-
   const updated = await db.user.update({
     where: { id: user.id },
     data: {
@@ -109,23 +109,17 @@ export async function saveProfile(formData: FormData) {
       tags: toList(tags),
       school: text("school", 40),
       major: text("major", 40),
-      cuisines: toList(pick(formData.getAll("cuisines").map(String), CUISINES)),
-      dietary: text("dietary", 60),
-      favRestaurants: toList(
-        String(formData.get("favRestaurants") ?? "")
-          .split(/\n/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 10),
-      ),
-      areas: toList(pick(formData.getAll("areas").map(String), AREAS)),
-      maxDistanceKm: num("maxDistanceKm"),
-      budgetMin,
-      budgetMax,
+      // 菜系、区域、预算等偏好已从资料页去掉，保留数据库里原有的值不动
       emailNotify: formData.get("emailNotify") === "on",
+      // 常有空的时间：发起“人齐再定”时默认填好（选填）
+      prefSlots: (() => {
+        const k = slotsFromForm(formData, "pref");
+        return k.length ? JSON.stringify(k) : null;
+      })(),
     },
   });
   const next = safeNext(formData.get("next"));
+  if (!hasOwnPhoto(updated.avatarUrl)) fail(`/profile?next=${encodeURIComponent(next)}`, "请上传一张有你本人的真人照片");
   if (!isProfileComplete(updated)) fail(`/profile?next=${encodeURIComponent(next)}`, "资料还没填完：昵称、年龄段、一句话介绍和至少 3 个兴趣标签都是必填");
   redirect(`${next}${next.includes("?") ? "&" : "?"}saved=1`);
 }
@@ -134,24 +128,31 @@ export async function saveProfile(formData: FormData) {
 
 export async function createMeetup(formData: FormData) {
   const user = await requireProfile("/meetups/new");
+  const en = (await getLang()) === "en";
   const s = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max);
   const n = (k: string) => {
     const v = Number(formData.get(k));
     return Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   };
   const title = s("title", 40);
-  const restaurant = s("restaurant", 60);
-  const address = s("address", 120);
-  const area = s("area", 40);
-  if (!title || !restaurant || !address) fail("/meetups/new", "标题、餐厅和地址都要填");
-  if (!(AREAS as readonly string[]).includes(area)) fail("/meetups/new", "请选择区域");
-  const theme = s("theme", 20);
-  const cuisine = s("cuisine", 20);
-  const maxSize = Math.min(GROUP_MAX, Math.max(GROUP_MIN, n("maxSize") ?? GROUP_MAX));
+  const isOnline = s("isOnline", 2) === "1";
+  // 线下：优先用 Google 地图选中的地点；没选（或没配置地图）就用输入的文字，区域从地址里猜
+  const typed = s("address", 160);
+  const placeAddress = s("placeAddress", 160);
+  const address = isOnline ? ONLINE_AREA : placeAddress || typed;
+  const restaurant = isOnline ? s("restaurant", 60) : (s("placeName", 60) || typed.split(",")[0].trim()).slice(0, 60);
+  const area = isOnline ? ONLINE_AREA : s("placeArea", 40) || areaFromAddress(address);
+  const categoryRaw = s("category", 20);
+  const category = CATEGORIES.some((c) => c.key === categoryRaw) ? categoryRaw : "OTHER";
+  if (!title || !restaurant || !address) fail("/meetups/new", en ? (isOnline ? "Add a title and a platform" : "Add a title and an address") : isOnline ? "标题和平台都要填" : "标题和地址都要填");
+  // 人数上限可不填 = 不限
+  const rawMax = n("maxSize");
+  const maxSize = rawMax ? Math.min(MAX_SIZE_RANGE[1], Math.max(MAX_SIZE_RANGE[0], rawMax)) : null;
 
   const timeMode = s("timeMode", 10);
   let startsAt: Date | null = null;
   let options: Date[] = [];
+  let flexSlots: string[] = [];
   if (timeMode === "poll") {
     options = formData
       .getAll("option")
@@ -159,33 +160,40 @@ export async function createMeetup(formData: FormData) {
       .filter((d): d is Date => Boolean(d && d > new Date()));
     options = [...new Map(options.map((d) => [d.getTime(), d])).values()];
     if (options.length < 2) fail("/meetups/new", "投票至少要 2 个将来的候选时间");
+  } else if (timeMode === "flex") {
+    flexSlots = slotsFromForm(formData);
+    if (!flexSlots.length) fail("/meetups/new", en ? "Pick at least one day and one time of day" : "至少点亮一天，并选一个时段");
   } else {
     startsAt = parseLocal(s("startsAt", 20));
-    if (!startsAt || startsAt <= new Date()) fail("/meetups/new", "请选一个将来的时间");
+    if (!startsAt || startsAt <= new Date()) fail("/meetups/new", en ? "Pick a time in the future" : "请选一个将来的时间");
   }
 
   const friendIds = new Set(await getFriendIds(user.id));
   const invitees = formData.getAll("invite").map(String).filter((id) => friendIds.has(id));
   const isPublic = formData.get("isPublic") === "on";
 
+  const coverRaw = String(formData.get("cover") ?? "");
+  const cover = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(coverRaw) && coverRaw.length < 800_000 ? coverRaw : null;
   const meetup = await db.meetup.create({
     data: {
       hostId: user.id,
       title,
-      theme: (THEMES as readonly string[]).includes(theme) ? theme : null,
-      cuisine: (CUISINES as readonly string[]).includes(cuisine) ? cuisine : null,
+      category,
+      isOnline,
       restaurant,
       address,
       area,
-      budgetMin: n("budgetMin"),
-      budgetMax: n("budgetMax"),
       maxSize,
+      minSize: MIN_TO_DEPART,
       startsAt,
+      flexSlots: flexSlots.length ? JSON.stringify(flexSlots) : null,
       note: s("note", 200) || null,
       isPublic,
-      members: { create: { userId: user.id, confirmedAt: new Date() } },
+      members: { create: { userId: user.id, confirmedAt: new Date(), slots: flexSlots.length ? JSON.stringify(flexSlots) : null } },
       invites: { create: invitees.map((userId) => ({ userId })) },
       pollOptions: { create: options.map((d) => ({ startsAt: d })) },
+      // 封面图（选填）：只收浏览器压缩好的 JPEG，单独存一张表
+      ...(cover ? { coverAt: new Date(), cover: { create: { data: cover } } } : {}),
     },
   });
   await notifyInvited(meetup.id, invitees);
@@ -198,9 +206,10 @@ async function joinError(meetupId: string, userId: string, token?: string | null
   if (!m) return "饭局不存在";
   if (!canSee(m, userId, token)) return "这是熟人局，需要邀请链接";
   const phase = phaseOf(m);
-  if (!["PLANNING", "OPEN", "FORMED"].includes(phase)) return "这个饭局已经不能报名了";
+  if (!["PLANNING", "OPEN"].includes(phase)) return phase === "FORMED" ? "已经发车了，不能再加入" : "这个局已经不能加入了";
+  if (m.members.some((x) => x.userId === userId && x.removedAt)) return "发起人已把你移出这个局";
   if (membershipOf(m, userId)) return null;
-  if (active(m.members).length >= m.maxSize) return "人满了";
+  if (!hasRoom(m, active(m.members).length)) return "人满了";
   const avoid = await getAvoidSet(userId);
   if (active(m.members).some((x) => avoid.has(x.userId))) return "这个饭局暂时无法加入";
   const invited = m.invites.some((i) => i.userId === userId) || token === m.inviteToken;
@@ -208,16 +217,30 @@ async function joinError(meetupId: string, userId: string, token?: string | null
   return null;
 }
 
-export async function joinMeetup(meetupId: string, token: string | null) {
+export async function joinMeetup(meetupId: string, token: string | null, formData?: FormData) {
   const back = `/meetups/${meetupId}${token ? `?t=${token}` : ""}`;
   const user = await requireProfile(back);
   const err = await joinError(meetupId, user.id, token);
   if (err) fail(back, err);
+  // “人齐再定”的局：加入时要在发起人的时段里勾至少一个
+  const flex = await db.meetup.findUnique({ where: { id: meetupId }, select: { flexSlots: true } });
+  const hostSlots = parseSlots(flex?.flexSlots);
+  let slots: string | null = null;
+  if (hostSlots.length) {
+    // 加入时只点星期，时段跟发起人一致；旧表单直接提交 slot
+    const days = (formData?.getAll("day") ?? []).map(Number);
+    const legacy = parseSlots((formData?.getAll("slot") ?? []).map(String));
+    const mine = hostSlots.filter((k) => days.includes(Number(k.split("-")[0])) || legacy.includes(k));
+    if (!mine.length) fail(back, "至少选一个你方便的时段");
+    slots = JSON.stringify(mine);
+  }
   await db.meetupMember.upsert({
     where: { meetupId_userId: { meetupId, userId: user.id } },
-    create: { meetupId, userId: user.id },
-    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date() },
+    create: { meetupId, userId: user.id, slots },
+    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date(), slots },
   });
+  const host = await db.meetup.findUnique({ where: { id: meetupId }, select: { hostId: true } });
+  if (host) await pushInApp([host.hostId], "JOINED", meetupId, user.id);
   await notifyIfFormed(meetupId);
   revalidatePath(`/meetups/${meetupId}`);
   redirect(back);
@@ -227,8 +250,8 @@ export async function leaveMeetup(meetupId: string) {
   const user = await requireUser(`/meetups/${meetupId}`);
   const m = await loadMeetup(meetupId);
   if (!m) fail("/meetups", "饭局不存在");
-  if (m!.hostId === user.id && m!.mode === "USER") fail(`/meetups/${meetupId}`, "发起人请用“取消饭局”");
-  if (hasStarted(m!.startsAt)) fail(`/meetups/${meetupId}`, "饭局已经开始，不能退出");
+  if (m!.hostId === user.id && m!.mode === "USER") fail(`/meetups/${meetupId}`, "发起人请用“取消这个局”");
+  if (hasStarted(m!.startsAt)) fail(`/meetups/${meetupId}`, "已经开始了，不能退出");
   await db.meetupMember.updateMany({
     where: { meetupId, userId: user.id, cancelledAt: null },
     data: { cancelledAt: new Date() },
@@ -237,6 +260,68 @@ export async function leaveMeetup(meetupId: string) {
     await db.matchRequest.deleteMany({ where: { userId: user.id, meetupId } });
   }
   redirect(`/meetups/${meetupId}`);
+}
+
+/** 发起人发车：人数够了就出发，帖子从广场消失，别人不能再加入。 */
+export async function departMeetup(meetupId: string) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id) fail(back, "只有发起人能发车");
+  if (phaseOf(m!) !== "OPEN") fail(back, "现在不能发车");
+  if (active(m!.members).length < MIN_TO_DEPART) fail(back, "至少还要有 1 个人加入才能发车");
+  await db.meetup.update({ where: { id: meetupId }, data: { departedAt: new Date() } });
+  await notifyIfFormed(meetupId);
+  revalidatePath(back);
+  redirect(`${back}?departed=1`);
+}
+
+/** “人齐再定”的局发车：发起人选定具体时间，同时发车。这个时间没勾过的人退出不记缺席。 */
+export async function departFlex(meetupId: string, formData: FormData) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id) fail(back, "只有发起人能发车");
+  if (!m!.flexSlots || m!.startsAt || m!.departedAt || m!.cancelled) fail(back, "现在不能发车");
+  if (active(m!.members).length < MIN_TO_DEPART) fail(back, "至少还要有 1 个人加入才能发车");
+  // 圆圈发车面板提交 date + time；“自定义”提交 startsAt
+  const raw = String(formData.get("startsAt") ?? "") || `${formData.get("date") ?? ""}T${formData.get("time") ?? ""}`;
+  const startsAt = parseLocal(raw);
+  if (!startsAt || startsAt <= new Date()) fail(back, "请选一个将来的时间");
+  await db.meetup.update({ where: { id: meetupId }, data: { startsAt, departedAt: new Date() } });
+  await notifyIfFormed(meetupId);
+  revalidatePath(back);
+  redirect(`${back}?departed=1`);
+}
+
+/** 拿不准时：发起人挑 2–3 个具体时间，让已加入的人再投一次票（之后按普通投票流程定时间、发车）。 */
+export async function flexToPoll(meetupId: string, formData: FormData) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id || !m.flexSlots || m.startsAt) fail(back, "现在不能发起投票");
+  let options = formData
+    .getAll("option")
+    .map((v) => parseLocal(String(v)))
+    .filter((d): d is Date => Boolean(d && d > new Date()));
+  options = [...new Map(options.map((d) => [d.getTime(), d])).values()].slice(0, 3);
+  if (options.length < 2) fail(back, "投票至少要 2 个将来的时间");
+  await db.pollOption.createMany({ data: options.map((d) => ({ meetupId, startsAt: d })) });
+  await pushInApp(active(m!.members).map((x) => x.userId), "VOTE", meetupId, user.id);
+  redirect(`${back}#poll`);
+}
+
+/** 发起人在发车前把某人移出；被移出的人不能再加入，也不计缺席。 */
+export async function removeMember(meetupId: string, userId: string) {
+  const back = `/meetups/${meetupId}`;
+  const user = await requireUser(back);
+  const m = await loadMeetup(meetupId);
+  if (!m || m.hostId !== user.id || userId === user.id) fail(back, "只有发起人能移出成员");
+  if (!["PLANNING", "OPEN"].includes(phaseOf(m!))) fail(back, "已经发车，不能再移出成员");
+  const now = new Date();
+  await db.meetupMember.updateMany({ where: { meetupId, userId, cancelledAt: null }, data: { cancelledAt: now, removedAt: now } });
+  revalidatePath(back);
+  redirect(back);
 }
 
 export async function confirmAttendance(meetupId: string) {
@@ -253,6 +338,8 @@ export async function cancelMeetup(meetupId: string) {
   const m = await db.meetup.findUnique({ where: { id: meetupId } });
   if (!m || m.hostId !== user.id) fail(`/meetups/${meetupId}`, "只有发起人能取消");
   await db.meetup.update({ where: { id: meetupId }, data: { cancelled: true } });
+  const members = await db.meetupMember.findMany({ where: { meetupId, cancelledAt: null }, select: { userId: true } });
+  await pushInApp(members.map((x) => x.userId), "CANCELLED", meetupId, user.id);
   redirect(`/meetups/${meetupId}`);
 }
 

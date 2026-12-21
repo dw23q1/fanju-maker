@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { notifyEnded } from "@/lib/notify";
+import { notifyDeparted, notifyEnded } from "@/lib/notify";
 import { runMatching } from "@/lib/runMatching";
 import { upcomingSlots } from "@/lib/time";
 
@@ -10,6 +10,7 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  await notifyDeparted();
   const ended = await notifyEnded();
   for (const slot of upcomingSlots()) await runMatching(slot);
   // 清理过期的登录凭证

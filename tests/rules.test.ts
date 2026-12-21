@@ -1,25 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { avoidSet, commonGround, isLateCancel, meetupPhase, mutualAgain } from "../src/lib/rules";
+import { avoidSet, commonGround, departureTime, isLateCancel, meetupPhase, mutualAgain } from "../src/lib/rules";
 import { parseLocal, toLocalInput, upcomingSlots } from "../src/lib/time";
 
-const base = { cancelled: false, minSize: 4 };
-const t0 = new Date("2027-01-08T08:00:00Z");
+const base = { cancelled: false };
+const t0 = new Date("2027-02-01T08:00:00Z");
+const h = (n: number) => new Date(t0.getTime() + n * 3600000);
 
-describe("meetupPhase", () => {
+describe("meetupPhase（发车）", () => {
   it("没有时间 = 约时间中", () => expect(meetupPhase({ ...base, startsAt: null }, 5)).toBe("PLANNING"));
-  it("不足 4 人 = 招募中", () => expect(meetupPhase({ ...base, startsAt: t0 }, 3, new Date("2027-01-01"))).toBe("OPEN"));
-  it("4 人 = 已成局", () => expect(meetupPhase({ ...base, startsAt: t0 }, 4, new Date("2027-01-01"))).toBe("FORMED"));
-  it("开饭 3 小时后 = 已结束", () =>
-    expect(meetupPhase({ ...base, startsAt: t0 }, 4, new Date(t0.getTime() + 3 * 3600000))).toBe("ENDED"));
-  it("到点没凑够 = 未成局", () => expect(meetupPhase({ ...base, startsAt: t0 }, 3, t0)).toBe("FAILED"));
+  it("发车前 = 招募中，人数多少都一样", () => {
+    expect(meetupPhase({ ...base, startsAt: t0 }, 1, h(-3))).toBe("OPEN");
+    expect(meetupPhase({ ...base, startsAt: t0 }, 8, h(-3))).toBe("OPEN");
+  });
+  it("开始前 2 小时自动发车", () => expect(meetupPhase({ ...base, startsAt: t0 }, 2, h(-2))).toBe("FORMED"));
+  it("发起人手动发车后立即是已发车", () => expect(meetupPhase({ ...base, startsAt: t0, departedAt: h(-30) }, 3, h(-29))).toBe("FORMED"));
+  it("到发车时间只有发起人 = 没凑成", () => expect(meetupPhase({ ...base, startsAt: t0 }, 1, h(-1))).toBe("FAILED"));
+  it("开始 3 小时后 = 已结束", () => expect(meetupPhase({ ...base, startsAt: t0 }, 2, h(3))).toBe("ENDED"));
   it("取消优先", () => expect(meetupPhase({ ...base, cancelled: true, startsAt: t0 }, 6)).toBe("CANCELLED"));
 });
 
+describe("departureTime", () => {
+  it("手动发车优先", () => expect(departureTime({ startsAt: t0, departedAt: h(-10) })).toEqual(h(-10)));
+  it("否则开始前 2 小时", () => expect(departureTime({ startsAt: t0 })).toEqual(h(-2)));
+});
+
 describe("isLateCancel", () => {
-  it("提前 24 小时以上取消不计", () => expect(isLateCancel(t0, new Date(t0.getTime() - 25 * 3600000), true)).toBe(false));
-  it("24 小时内取消且已成局才计", () => {
-    expect(isLateCancel(t0, new Date(t0.getTime() - 2 * 3600000), true)).toBe(true);
-    expect(isLateCancel(t0, new Date(t0.getTime() - 2 * 3600000), false)).toBe(false);
+  it("发车前退出不计", () => expect(isLateCancel(h(-2), h(-3), true)).toBe(false));
+  it("发车后退出才计", () => {
+    expect(isLateCancel(h(-2), h(-1), true)).toBe(true);
+    expect(isLateCancel(h(-2), h(-1), false)).toBe(false);
   });
 });
 

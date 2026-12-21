@@ -1,14 +1,36 @@
 import { avatarColor } from "@/lib/profile";
 
-export function Avatar({ name, url, size = 44 }: { name: string; url?: string | null; size?: number }) {
+export function Avatar({
+  name,
+  url,
+  size = 44,
+}: {
+  name: string;
+  url?: string | null;
+  size?: number;
+}) {
   if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt={name} width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt={name}
+        width={size}
+        height={size}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
   }
   return (
     <span
       className="grid shrink-0 place-items-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, background: avatarColor(name), fontSize: size * 0.42 }}
+      style={{
+        width: size,
+        height: size,
+        background: avatarColor(name),
+        fontSize: size * 0.42,
+      }}
       aria-label={name}
     >
       {name.slice(0, 1)}
@@ -16,13 +38,23 @@ export function Avatar({ name, url, size = 44 }: { name: string; url?: string | 
   );
 }
 
-export function Notice({ params }: { params: Record<string, string | string[] | undefined> }) {
+export function Notice({
+  params,
+  lang = "zh",
+}: {
+  params: Record<string, string | string[] | undefined>;
+  lang?: "zh" | "en";
+}) {
   const error = typeof params.error === "string" ? params.error : null;
   const ok = (
     [
       ["saved", "已保存"],
-      ["created", "饭局已发起，把邀请链接发给朋友吧"],
-      ["rated", "已提交。只有双方都选“想再见”才会成为饭友，单方面的选择对方永远不知道"],
+      ["departed", "已发车，已通知所有加入的人"],
+      ["created", "已发起，把邀请链接发给朋友吧"],
+      [
+        "rated",
+        "已提交。只有双方都选“想再见”才会成为饭友，单方面的选择对方永远不知道",
+      ],
       ["reported", "已收到，我们会人工处理"],
       ["blocked", "已拉黑，你们以后不会被排进同一个饭局"],
       ["voted", "投票已保存"],
@@ -33,12 +65,39 @@ export function Notice({ params }: { params: Record<string, string | string[] | 
       ["rerun", "已重新凑局"],
     ] as const
   ).find(([k]) => params[k]);
-  if (error) return <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>;
-  if (ok) return <p className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{ok[1]}</p>;
+  const EN: Record<string, string> = {
+    saved: "Saved",
+    departed: "It's on. Everyone who joined has been notified",
+    created: "Posted. Share the invite link with friends",
+    voted: "Vote saved",
+    picked: "Time set",
+    sent: "Login link sent. It works for 15 minutes",
+  };
+  const okText = ok && (lang === "en" && EN[ok[0]] ? EN[ok[0]] : ok[1]);
+  if (error)
+    return (
+      <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+        {error}
+      </p>
+    );
+  if (ok)
+    return (
+      <p className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        {okText}
+      </p>
+    );
   return null;
 }
 
-export function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+export function Section({
+  title,
+  children,
+  aside,
+}: {
+  title: string;
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
   return (
     <section className="mb-6">
       <div className="mb-2 flex items-baseline justify-between">
@@ -51,8 +110,30 @@ export function Section({ title, children, aside }: { title: string; children: R
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{children}</p>;
+  return (
+    <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+      {children}
+    </p>
+  );
 }
 
-export const budgetText = (min?: number | null, max?: number | null) =>
-  min && max ? `人均 $${min}–${max}` : min ? `人均 $${min} 起` : max ? `人均 $${max} 以内` : "预算不限";
+export const budgetText = (
+  min?: number | null,
+  max?: number | null,
+  lang: "zh" | "en" = "zh",
+) =>
+  lang === "en"
+    ? min && max
+      ? `$${min}–${max} each`
+      : min
+        ? `from $${min} each`
+        : max
+          ? `up to $${max} each`
+          : "any budget"
+    : min && max
+      ? `人均 $${min}–${max}`
+      : min
+        ? `人均 $${min} 起`
+        : max
+          ? `人均 $${max} 以内`
+          : "预算不限";

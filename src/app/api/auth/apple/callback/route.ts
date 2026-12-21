@@ -2,6 +2,7 @@ import { decodeIdToken } from "arctic";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createSession, findOrCreateUser } from "@/lib/auth";
+import { afterLogin } from "@/lib/profile";
 import { apple } from "@/lib/oauth";
 
 type AppleClaims = { sub: string; email?: string };
@@ -15,6 +16,7 @@ export async function POST(req: Request) {
   if (!a || typeof code !== "string" || state !== jar.get("a_state")?.value) {
     return NextResponse.redirect(new URL("/login?error=登录失败，请重试", req.url), 303);
   }
+  let profileUser: Awaited<ReturnType<typeof findOrCreateUser>> | null = null;
   try {
     const tokens = await a.validateAuthorizationCode(code);
     const claims = decodeIdToken(tokens.idToken()) as AppleClaims;
@@ -29,9 +31,10 @@ export async function POST(req: Request) {
     }
     const user = await findOrCreateUser({ appleId: claims.sub, email: claims.email, nickname });
     await createSession(user.id);
+    profileUser = user;
   } catch {
     return NextResponse.redirect(new URL("/login?error=登录失败，请重试", req.url), 303);
   }
   const next = jar.get("auth_next")?.value ?? "/meetups";
-  return NextResponse.redirect(new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/meetups", req.url), 303);
+  return NextResponse.redirect(new URL(profileUser ? afterLogin(profileUser, next) : "/meetups", req.url), 303);
 }

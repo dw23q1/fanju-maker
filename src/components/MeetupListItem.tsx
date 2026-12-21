@@ -14,8 +14,7 @@ export type ListItem = {
   budgetMin: number | null;
   budgetMax: number | null;
   count: number;
-  maxSize: number;
-  minSize: number;
+  maxSize: number | null;
   phase: Phase;
   ages: string[];
   isPublic: boolean;
@@ -29,7 +28,7 @@ const phaseColor: Partial<Record<Phase, string>> = {
 };
 
 export function MeetupListItem({ m }: { m: ListItem }) {
-  const seatsLeft = m.maxSize - m.count;
+  const seatsLeft = m.maxSize == null ? null : m.maxSize - m.count;
   return (
     <Link href={`/meetups/${m.id}`} className="card block transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-start justify-between gap-3">
@@ -49,9 +48,9 @@ export function MeetupListItem({ m }: { m: ListItem }) {
         <div className="shrink-0 text-right">
           <p className="h-display text-2xl font-bold leading-none">
             {m.count}
-            <span className="text-sm text-muted">/{m.maxSize}</span>
+            {m.maxSize != null && <span className="text-sm text-muted">/{m.maxSize}</span>}
           </p>
-          <p className="mt-1 text-[11px] text-muted">{m.count < m.minSize ? `差 ${m.minSize - m.count} 人成局` : seatsLeft > 0 ? `还剩 ${seatsLeft} 位` : "已满"}</p>
+          <p className="mt-1 text-[11px] text-muted">{m.phase !== "OPEN" ? "人已加入" : seatsLeft == null ? "人数不限" : seatsLeft > 0 ? `还剩 ${seatsLeft} 位` : "已满"}</p>
         </div>
       </div>
       {m.ages.length > 0 && <p className="mt-2 text-xs text-muted">已报名：{m.ages.join("、")}</p>}

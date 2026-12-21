@@ -21,7 +21,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
     <div>
       <h1 className="h-display mb-1 text-3xl font-bold">帮我凑局</h1>
       <p className="mb-5 text-sm text-muted">
-        报名一个固定时段，系统按你的口味、区域和预算，把同一时段报名的人凑成 {GROUP_MIN}–6 人一桌，并选好餐厅。凑够人后会出现在“我的饭局”里，记得确认出席。
+        报名一个固定时段，系统按你的口味、区域和预算，把同一时段报名的人凑成 {GROUP_MIN}–6 人一桌，并选好餐厅。凑够人后会出现在“我的”里。
       </p>
       <Notice params={params} />
 

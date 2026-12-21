@@ -12,25 +12,30 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const oauth = oauthEnabled();
   return (
     <div className="mx-auto max-w-sm pt-6">
-      <h1 className="h-display mb-1 text-3xl font-bold">登录</h1>
-      <p className="mb-6 text-sm text-muted">不用手机号。第一次登录后需要填一份简单资料才能报名饭局。</p>
+      <h1 className="mb-1 text-3xl font-black">登录有局</h1>
+      <p className="mb-6 text-sm text-muted">不用手机号。第一次使用需要上传一张本人照片、填一份简单资料。</p>
       <Notice params={params} />
-      <div className="space-y-3">
-        <a href={`/api/auth/google?next=${encodeURIComponent(next)}`} className={`btn-ghost w-full py-3 ${oauth.google ? "" : "pointer-events-none opacity-40"}`}>
-          用 Google 登录{oauth.google ? "" : "（未配置）"}
-        </a>
-        <a href={`/api/auth/apple?next=${encodeURIComponent(next)}`} className={`btn-ghost w-full py-3 ${oauth.apple ? "" : "pointer-events-none opacity-40"}`}>
-          用 Apple 登录{oauth.apple ? "" : "（未配置）"}
-        </a>
-      </div>
-      <div className="my-6 flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-line" />或用邮箱<span className="h-px flex-1 bg-line" />
-      </div>
-      <form action={emailLogin} className="space-y-3">
-        <input type="hidden" name="next" value={next} />
-        <input name="email" type="email" required placeholder="you@student.unsw.edu.au" className="field" />
-        <SubmitButton className="btn w-full py-3">发送登录链接</SubmitButton>
-      </form>
+      <a
+        href={`/api/auth/google?next=${encodeURIComponent(next)}`}
+        aria-disabled={!oauth.google}
+        className={`btn w-full gap-2 py-3 text-base ${oauth.google ? "" : "pointer-events-none opacity-40"}`}
+      >
+        用 Google 登录{oauth.google ? "" : "（未配置）"}
+      </a>
+      <details className="mt-6 text-sm">
+        <summary className="cursor-pointer text-center text-muted hover:text-ink">其他登录方式</summary>
+        <div className="mt-4 space-y-3">
+          {oauth.apple && (
+            <a href={`/api/auth/apple?next=${encodeURIComponent(next)}`} className="btn-ghost w-full py-3">用 Apple 登录</a>
+          )}
+          <form action={emailLogin} className="space-y-3">
+            <input type="hidden" name="next" value={next} />
+            <label htmlFor="email" className="sr-only">邮箱</label>
+            <input id="email" name="email" type="email" required placeholder="you@student.unsw.edu.au" className="field" />
+            <SubmitButton className="btn-ghost w-full py-3">发送登录链接到邮箱</SubmitButton>
+          </form>
+        </div>
+      </details>
       <p className="mt-4 text-center text-xs text-muted">
         登录即表示你同意我们的<a href="/privacy" className="underline">隐私政策</a>
       </p>

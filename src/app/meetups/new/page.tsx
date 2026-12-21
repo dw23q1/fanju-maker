@@ -1,10 +1,11 @@
 import { NewMeetupForm } from "@/components/NewMeetupForm";
 import { Notice } from "@/components/ui";
 import { requireProfile } from "@/lib/auth";
-import { AREAS, CUISINES, THEMES } from "@/lib/constants";
+import { CATEGORIES } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { parseList } from "@/lib/json";
 import { getFriendIds } from "@/lib/social";
+import { getLang } from "@/lib/i18n";
+import { bandsOf, daysOf, parseSlots } from "@/lib/slots";
 
 export default async function NewMeetupPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
@@ -23,23 +24,29 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
     ...picked,
     ...(again?.members.map((x) => x.userId).filter((uid) => friendIds.includes(uid)) ?? []),
   ];
+  const lang = await getLang();
+  const pref = parseSlots(user.prefSlots);
+  const en = lang === "en";
   return (
     <div>
-      <h1 className="h-display mb-1 text-3xl font-bold">{preselected.length || again ? "再约一次" : "发起饭局"}</h1>
-      <p className="mb-5 text-sm text-muted">你自己订位，大家 AA。饭局只能约在餐厅。</p>
+      <h1 className="mb-1 text-3xl font-black">{preselected.length || again ? (en ? "Meet again" : "再约一次") : en ? "Post a plan" : "发起一个局"}</h1>
+      <p className="mb-5 text-sm text-muted">
+        {en ? "Food, study, sport, day trips: anything legal. In-person plans must be in public places." : "吃饭、学习、运动、出去玩都可以，只要不违法。线下只能约在公共场所。"}
+      </p>
       <Notice params={params} />
       <NewMeetupForm
-        areas={AREAS}
-        cuisines={CUISINES}
-        themes={THEMES}
-        friends={friends.map((f) => ({ ...f, nickname: f.nickname ?? "饭友" }))}
+        lang={lang}
+        me={{ nickname: user.nickname, avatarUrl: user.avatarUrl }}
+        prefDays={daysOf(pref)}
+        prefBands={bandsOf(pref)}
+        categories={CATEGORIES}
+        defaultCategory={again?.category ?? (CATEGORIES.some((c) => c.key === one("cat")) ? one("cat") : undefined)}
+        friends={friends.map((f) => ({ ...f, nickname: f.nickname ?? (en ? "Friend" : "朋友") }))}
         preselected={preselected}
         defaultPrivate={Boolean(preselected.length || again || params.private)}
-        defaultArea={again?.area ?? parseList(user.areas)[0]}
-        defaultTitle={again ? `${again.title}（再聚）` : undefined}
+        defaultTitle={again ? en ? `${again.title} (again)` : `${again.title}（再聚）` : undefined}
         defaultRestaurant={again?.restaurant}
         defaultAddress={again?.address}
-        defaultCuisine={again?.cuisine ?? undefined}
       />
     </div>
   );
