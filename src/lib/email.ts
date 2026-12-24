@@ -7,7 +7,7 @@ export async function sendEmail(to: string, subject: string, lines: string[], li
   const key = process.env.RESEND_API_KEY;
   const html =
     lines.map((l) => `<p>${escape(l)}</p>`).join("") +
-    (link ? `<p><a href="${escape(link.href)}" style="color:#c8441b;font-weight:bold">${escape(link.label)}</a></p>` : "") +
+    (link ? `<p><a href="${escape(link.href)}" style="color:#0a66c2;font-weight:bold">${escape(link.label)}</a></p>` : "") +
     `<p style="color:#888;font-size:12px">不想收到这类邮件，可以在“我的资料”里关闭邮件通知。</p>`;
   if (!key) {
     console.log(`\n[邮件] 收件人 ${to}｜${subject}\n${lines.join("\n")}${link ? `\n${link.href}` : ""}\n`);

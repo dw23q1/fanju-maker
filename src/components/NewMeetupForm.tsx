@@ -243,7 +243,7 @@ export function NewMeetupForm(p: Props) {
             <p className="label">{C.invite}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {p.friends.map((f) => (
-                <label key={f.id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-2 has-[:checked]:border-chili has-[:checked]:bg-orange-50">
+                <label key={f.id} className="flex cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-2 has-[:checked]:border-chili has-[:checked]:bg-accent-soft">
                   <input type="checkbox" name="invite" value={f.id} defaultChecked={p.preselected.includes(f.id)} className="accent-chili" />
                   <Avatar name={f.nickname} url={f.avatarUrl} size={28} />
                   <span className="text-sm">{f.nickname}</span>

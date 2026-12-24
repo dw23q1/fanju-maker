@@ -50,7 +50,7 @@ export function DayCircles({
               key={d}
               className={`relative grid ${dim} cursor-pointer select-none place-items-center rounded-full font-bold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${
                 enabledDays ? "border-2 border-accent text-accent has-[:checked]:bg-accent has-[:checked]:text-white" : "bg-sesame text-muted hover:bg-line has-[:checked]:bg-accent has-[:checked]:text-white"
-              } has-[:checked]:shadow-[0_4px_12px_rgba(255,90,31,.35)]`}
+              } has-[:checked]:shadow-[0_4px_12px_rgba(10,102,194,.3)]`}
             >
               <input type="checkbox" name={`${prefix}day`} value={i} defaultChecked={selectedDays.includes(i)} className="sr-only" aria-label={label} />
               {lang === "zh" ? d : d.slice(0, 2)}

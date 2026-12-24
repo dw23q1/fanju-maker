@@ -64,7 +64,7 @@ export function DepartPicker(p: Props) {
                 setDate(p.dates[i]?.[0] ?? "");
               }}
               className={`relative grid aspect-square w-full max-w-10 place-items-center rounded-full text-[15px] font-bold transition-colors ${
-                !can ? "border-2 border-dashed border-line text-line" : day === i ? "bg-accent text-white shadow-[0_4px_12px_rgba(255,90,31,.35)]" : "border-2 border-accent text-accent hover:bg-[#FFF1EB]"
+                !can ? "border-2 border-dashed border-line text-line" : day === i ? "bg-accent text-white shadow-[0_4px_12px_rgba(10,102,194,.3)]" : "border-2 border-accent text-accent hover:bg-accent-soft"
               }`}
             >
               {p.lang === "zh" ? d : d.slice(0, 2)}

@@ -87,7 +87,7 @@ export default async function NotificationsPage() {
                 <Link href={it.meetupId ? `/meetups/${it.meetupId}` : "#"} className="-mx-3 flex items-center gap-3.5 rounded-2xl px-3 py-4 hover:bg-sesame/60">
                   <span className="relative shrink-0">
                     {system ? (
-                      <span className="grid size-11 place-items-center rounded-full bg-[#FFE4D9] text-lg font-black text-accent">局</span>
+                      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-lg font-black text-accent">局</span>
                     ) : (
                       <span className="flex">
                         {it.actors.slice(0, 2).map((a, i) => (
