@@ -50,7 +50,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
       include,
       orderBy: { startsAt: "asc" },
     }),
-    db.goal.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
+    db.goal.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, include: { steps: { orderBy: { createdAt: "asc" } } } }),
     getFriendIds(user.id),
     getAbsences(user.id),
     db.rating.findMany({ where: { OR: [{ raterId: user.id }, { rateeId: user.id }] }, select: { meetupId: true, raterId: true, rateeId: true, value: true } }),
@@ -67,7 +67,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const goalTitle = new Map(goals.map((g) => [g.id, g.title]));
   const again = againReveal(user.id, ratings);
 
-  // 目标那条路上的点：定下目标之后、截止之前参加的局
+  // 时间线上的点：定下目标之后、截止之前参加的局，加上做完的每一步
   const stops: TrailStop[] = goal
     ? all.flatMap((m) => {
         if (!m.startsAt || m.startsAt > goal.deadline) return [];
@@ -77,6 +77,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         return [{ id: m.id, title: m.title, at: m.startsAt, kind: counted ? ("counted" as const) : done ? ("past" as const) : ("next" as const) }];
       })
     : [];
+  for (const s of goal?.steps ?? []) if (s.doneAt) stops.push({ id: s.id, title: s.title, at: s.doneAt, kind: "step" });
+  const step = goal?.steps.find((s) => !s.doneAt) ?? null;
   const editing = goal && params.goal === "edit";
   // 最近 14 天结束、还没写收获的局，只提醒最近一个
   const toWrite = ended.find((m) => !mine(m).takeaway && now.getTime() - m.startsAt!.getTime() < 14 * 86400000);
@@ -112,7 +114,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
 
       <section aria-label={T.goal.title} className="my-10 lg:my-14">
         {goal && !editing ? (
-          <GoalTrail goal={goal} stops={stops} lang={lang} now={now} />
+          <GoalTrail goal={goal} stops={stops} step={step} lang={lang} now={now} />
         ) : (
           <>
           <GoalForm

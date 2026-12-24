@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { againReveal, cleanTakeaway, countByCategory, daysLeft, formatDay, parseDeadline, trailPositions } from "../src/lib/goals";
+import { againReveal, cleanTakeaway, countByCategory, daysLeft, formatDay, parseDeadline, pickTimeline } from "../src/lib/goals";
 
 const now = new Date("2026-12-24T08:00:00Z"); // 悉尼 12/24 19:00
 
@@ -23,19 +23,20 @@ describe("目标", () => {
   });
 });
 
-describe("路上的点", () => {
-  const s = new Date(0), e = new Date(1000);
-  it("按时间比例放，超出两头的收回来", () => {
-    expect(trailPositions(s, e, [new Date(-5), new Date(500), new Date(2000)])).toEqual([0, 50, 100]);
+describe("时间线", () => {
+  const at = (h: number, kind = "counted") => ({ at: new Date(now.getTime() + h * 3600000), kind });
+  it("只写最近 3 个和接下来 2 个，其余给数量", () => {
+    const r = pickTimeline([at(3), at(-1), at(-5), at(1), at(-3), at(-9), at(2)], now);
+    expect(r.past).toEqual([at(-5), at(-3), at(-1)]);
+    expect(r.next).toEqual([at(1), at(2)]);
+    expect([r.hidden, r.later]).toEqual([1, 1]);
   });
-  it("挨太近的错开，且不超出末尾", () => {
-    expect(trailPositions(s, e, [new Date(500), new Date(500)], 4)).toEqual([50, 54]);
-    expect(trailPositions(s, e, [new Date(990), new Date(1000)], 4)).toEqual([96, 100]);
+  it("和目标有关的优先，别的局只补空位，顺序仍按时间", () => {
+    const r = pickTimeline([at(-9), at(-7, "step"), at(-5, "past"), at(-1, "past")], now);
+    expect(r.past).toEqual([at(-9), at(-7, "step"), at(-1, "past")]);
+    expect(r.hidden).toBe(1);
   });
-  it("点再多也放得下", () => {
-    const p = trailPositions(s, e, Array.from({ length: 50 }, () => new Date(500)));
-    expect(p.every((x, i) => x >= 0 && x <= 100 && (i === 0 || x > p[i - 1]))).toBe(true);
-  });
+  it("一个局都没有也不出错", () => expect(pickTimeline([], now)).toEqual({ hidden: 0, past: [], next: [], later: 0 }));
 });
 
 describe("收获和数字", () => {

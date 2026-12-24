@@ -72,8 +72,21 @@ model Goal {
   createdAt DateTime  @default(now())
   closedAt  DateTime?
   members   MeetupMember[]
+  steps     GoalStep[]
 
   @@index([userId, status])
+}
+
+// 目标下的一小步：doneAt 为空的那个就是“现阶段”，做完的记在时间线上。只有自己能看
+model GoalStep {
+  id        String    @id @default(cuid())
+  goalId    String
+  goal      Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title     String
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([goalId])
 }
 
 model Session {

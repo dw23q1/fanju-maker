@@ -126,6 +126,12 @@ async function main() {
     data: { userId: u[0].id, stage: "Y2", title: "认识 5 个同专业的人", deadline: at(-24 * 24), status: "DONE", createdAt: at(-70 * 24), closedAt: at(-25 * 24) },
   });
   const goal = await db.goal.create({ data: { userId: u[0].id, stage: "Y2", title: "拿到 Big4 审计暑期实习", deadline: at(81 * 24), createdAt: at(-23 * 24) } });
+  await db.goalStep.createMany({
+    data: [
+      { goalId: goal.id, title: "改好英文简历", createdAt: at(-22 * 24), doneAt: at(-15 * 24) },
+      { goalId: goal.id, title: "1 月底前交完三家网申", createdAt: at(-15 * 24) },
+    ],
+  });
   await db.goal.create({ data: { userId: u[1].id, stage: "PG", title: "刷完 150 道 LeetCode", deadline: at(60 * 24), createdAt: at(-10 * 24) } });
   await db.user.update({ where: { id: u[0].id }, data: { showRecord: true } });
   const history: { title: string; category: string; place: string; days: number; who: number[]; goalId?: string; takeaway?: string }[] = [

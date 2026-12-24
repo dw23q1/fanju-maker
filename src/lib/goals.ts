@@ -43,20 +43,22 @@ export function formatDay(d: Date, lang: Lang, now = new Date()): string {
   return `${far ? `${y} 年 ` : ""}${m} 月 ${day} 日`;
 }
 
-/** 从定下目标到截止日之间，各个时刻的位置（0–100）。挨得太近的点往后错开，保证每个都点得到。 */
-export function trailPositions(start: Date, end: Date, at: Date[], minGap = 5): number[] {
-  // 点很多时缩小间隔，保证放得下
-  const gap = Math.min(minGap, 100 / Math.max(1, at.length));
-  const span = Math.max(1, end.getTime() - start.getTime());
-  const pos = at.map((d) => Math.min(100, Math.max(0, ((d.getTime() - start.getTime()) / span) * 100)));
-  for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + gap);
-  // 末尾挤出去的，从右往左推回来
-  let limit = 100;
-  for (let i = pos.length - 1; i >= 0; i--) {
-    pos[i] = Math.max(0, Math.min(pos[i], limit));
-    limit = pos[i] - gap;
-  }
-  return pos;
+/** 时间线上最多放几个已经发生的、几个即将开始的，多了字就挤在一起。 */
+export const TIMELINE_PAST = 3;
+export const TIMELINE_NEXT = 2;
+
+/** 挑出时间线上要写出来的点（按时间从早到晚），其余的只给数量。已经发生的，和目标有关的优先，剩下的位置才放别的局。 */
+export function pickTimeline<S extends { at: Date; kind: string }>(stops: S[], now = new Date()): { hidden: number; past: S[]; next: S[]; later: number } {
+  const sorted = [...stops].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const past = sorted.filter((s) => s.at <= now);
+  const next = sorted.filter((s) => s.at > now);
+  const chosen = new Set([...past.filter((s) => s.kind === "past"), ...past.filter((s) => s.kind !== "past")].slice(-TIMELINE_PAST));
+  return {
+    hidden: past.length - chosen.size,
+    past: past.filter((s) => chosen.has(s)),
+    next: next.slice(0, TIMELINE_NEXT),
+    later: Math.max(0, next.length - TIMELINE_NEXT),
+  };
 }
 
 /** 收获最多三行，每行 80 字，空行去掉；全空返回 null。 */

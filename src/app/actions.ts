@@ -144,6 +144,23 @@ export async function saveGoal(formData: FormData) {
   redirect("/me?saved=1");
 }
 
+/** 定下或修改现阶段这一步（一个目标同一时间只有一步没做完）。 */
+export async function saveStep(formData: FormData) {
+  const user = await requireUser("/me");
+  const title = String(formData.get("title") ?? "").trim().slice(0, GOAL_TITLE_MAX);
+  const goal = await db.goal.findFirst({ where: { userId: user.id, status: "ACTIVE" }, orderBy: { createdAt: "desc" }, include: { steps: { where: { doneAt: null } } } });
+  if (!goal || !title) redirect("/me");
+  if (goal.steps[0]) await db.goalStep.update({ where: { id: goal.steps[0].id }, data: { title } });
+  else await db.goalStep.create({ data: { goalId: goal.id, title } });
+  redirect("/me");
+}
+
+export async function finishStep(stepId: string) {
+  const user = await requireUser("/me");
+  await db.goalStep.updateMany({ where: { id: stepId, doneAt: null, goal: { userId: user.id } }, data: { doneAt: new Date() } });
+  redirect("/me");
+}
+
 /** 结束当前目标：达成了 / 放下了。之后可以定下一个。 */
 export async function closeGoal(status: "DONE" | "DROPPED") {
   const user = await requireUser("/me");
