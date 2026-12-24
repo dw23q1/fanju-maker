@@ -1,17 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { ME } from "@/lib/meText";
 import { Avatar } from "./ui";
 
 /** 选图后在浏览器里裁成 256×256 的 JPEG，直接存进数据库，不需要额外的文件存储。 */
-export function AvatarPicker({ name, initial, large = false }: { name: string; initial: string | null; large?: boolean }) {
+export function AvatarPicker({ name, initial, large = false, lang = "zh" }: { name: string; initial: string | null; large?: boolean; lang?: "zh" | "en" }) {
+  const T = ME[lang].profile;
   // 只有自己上传的照片才算数，Google 带过来的头像要换成本人照片
   const [value, setValue] = useState(initial?.startsWith("data:image/") ? initial : "");
   const [error, setError] = useState<string | null>(null);
 
   async function onFile(file: File) {
     setError(null);
-    if (!file.type.startsWith("image/")) return setError("请选择图片");
+    if (!file.type.startsWith("image/")) return setError(T.notImage);
     try {
       const bitmap = await createImageBitmap(file);
       const size = 256;
@@ -21,7 +23,7 @@ export function AvatarPicker({ name, initial, large = false }: { name: string; i
       canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
       setValue(canvas.toDataURL("image/jpeg", 0.82));
     } catch {
-      setError("这张图片读不了，换一张试试");
+      setError(T.badImage);
     }
   }
 
@@ -33,11 +35,11 @@ export function AvatarPicker({ name, initial, large = false }: { name: string; i
         <input type="hidden" name="avatarUrl" value={value} />
         <Avatar name={name || "?"} url={value || null} size={104} />
         <label className="btn-ghost mt-2.5 cursor-pointer px-4 py-1.5 text-sm">
-          {value ? "换一张" : "上传本人照片"}
+          {value ? T.change : T.upload}
           {input}
         </label>
         {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
-        <p className="mt-3 max-w-[200px] text-xs leading-relaxed text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>
+        <p className="mt-3 max-w-[200px] text-xs leading-relaxed text-muted">{T.photoHint}</p>
       </div>
     );
   }
@@ -47,11 +49,11 @@ export function AvatarPicker({ name, initial, large = false }: { name: string; i
       <div className="flex-1">
         <input type="hidden" name="avatarUrl" value={value} />
         <label className="btn-ghost cursor-pointer">
-          {value ? "换一张" : "上传本人照片"}
+          {value ? T.change : T.upload}
           {input}
         </label>
         {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
-        <p className="mt-1 text-xs text-muted">必填：一张有你本人、能看清脸的真人照片，见面时大家好认。</p>
+        <p className="mt-1 text-xs text-muted">{T.photoHint}</p>
       </div>
     </div>
   );

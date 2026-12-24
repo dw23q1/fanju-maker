@@ -39,7 +39,9 @@ model User {
 
   prefSlots   String?
   emailNotify Boolean @default(true) // 接收成局、定时间等邮件通知
+  showRecord  Boolean @default(false) // 同局的人能不能在我的资料页看到局履历的数字（内容永远只有自己能看）
 
+  goals             Goal[]
   sessions          Session[]
   hosted            Meetup[]        @relation("host")
   memberships       MeetupMember[]
@@ -55,6 +57,23 @@ model User {
   invites           MeetupInvite[]
   notifications     Notification[]  @relation("recipient")
   notificationsSent Notification[]  @relation("actor")
+}
+
+// 目标卡：阶段 + 目标 + 截止日期。同一时间只有一个进行中的目标
+model Goal {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stage     String // 见 src/lib/goals.ts STAGES
+  title     String // 接在“想在 X 月 X 日前”后面的半句话，如“拿到 Big4 暑期实习”
+  deadline  DateTime // 截止当天 23:59（悉尼时间）
+  visible   Boolean   @default(true) // 同局的人能不能看到
+  status    String    @default("ACTIVE") // ACTIVE 进行中 | DONE 达成了 | DROPPED 放下了
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+  members   MeetupMember[]
+
+  @@index([userId, status])
 }
 
 model Session {
@@ -137,6 +156,9 @@ model MeetupMember {
   cancelledAt DateTime?
   removedAt   DateTime? // 发起人在发车前把 TA 移出；移出后不能再加入，也不计缺席
   slots       String? // “人齐再定”的局：加入时勾的方便时段 JSON
+  takeaway    String? // 局后写的收获，最多三行，只有自己能看
+  goalId      String? // 这个局推进了哪个目标（写收获时勾选）
+  goal        Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
   meetup      Meetup    @relation(fields: [meetupId], references: [id], onDelete: Cascade)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

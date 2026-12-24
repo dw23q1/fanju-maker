@@ -19,9 +19,16 @@ export const THEMES = [
 
 export const AGE_RANGES = ["18-21", "22-25", "26-30", "30+"] as const;
 
+// 兴趣标签至少 3 个、最多 6 个
+export const MIN_TAGS = 3;
+export const MAX_TAGS = 6;
 export const TAG_SUGGESTIONS = [
   "健身", "摄影", "桌游", "剧本杀", "电影", "音乐", "徒步", "看展", "游戏",
   "读书", "咖啡", "旅行", "编程", "投资", "动漫", "篮球", "羽毛球", "猫",
+];
+export const TAG_SUGGESTIONS_EN = [
+  "Fitness", "Photography", "BoardGames", "Film", "Music", "Hiking", "Art", "Gaming",
+  "Reading", "Coffee", "Travel", "Coding", "Investing", "Anime", "Basketball", "Badminton", "Cats",
 ];
 
 export const GROUP_MIN = 4;

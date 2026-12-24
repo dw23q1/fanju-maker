@@ -1,3 +1,4 @@
+import { MIN_TAGS } from "./constants";
 import { parseList } from "./json";
 
 type ProfileFields = {
@@ -13,7 +14,7 @@ export const hasOwnPhoto = (avatarUrl?: string | null) => Boolean(avatarUrl?.sta
 
 /** 报名或发起前必填：本人真人头像、昵称、年龄段、一句话介绍、3 个兴趣标签。 */
 export function isProfileComplete(u: ProfileFields): boolean {
-  return Boolean(hasOwnPhoto(u.avatarUrl) && u.nickname?.trim() && u.ageRange && u.bio?.trim() && parseList(u.tags).length >= 3);
+  return Boolean(hasOwnPhoto(u.avatarUrl) && u.nickname?.trim() && u.ageRange && u.bio?.trim() && parseList(u.tags).length >= MIN_TAGS);
 }
 
 /** 登录后去哪：第一次使用（资料没填完）先去填资料，填完再回到原来要去的页面。 */

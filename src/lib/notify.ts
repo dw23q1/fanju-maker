@@ -54,7 +54,7 @@ export async function notifyIfFormed(meetupId: string) {
   );
 }
 
-/** 发起人定了时间：通知成员和被邀请的饭友。 */
+/** 发起人定了时间：通知成员和被邀请的搭子。 */
 export async function notifyTimePicked(meetupId: string) {
   const m = await loadMeetup(meetupId);
   if (!m || !m.startsAt) return;
@@ -70,7 +70,7 @@ export async function notifyTimePicked(meetupId: string) {
   await notifyIfFormed(meetupId);
 }
 
-/** 发起饭局时邀请了饭友。 */
+/** 发起饭局时邀请了搭子。 */
 export async function notifyInvited(meetupId: string, userIds: string[]) {
   if (!userIds.length) return;
   const [m, users] = await Promise.all([loadMeetup(meetupId), db.user.findMany({ where: { id: { in: userIds } } })]);
@@ -78,9 +78,9 @@ export async function notifyInvited(meetupId: string, userIds: string[]) {
   await pushInApp(userIds, "INVITED", m.id, m.hostId);
   await sendAll(
     users,
-    `${m.host.nickname ?? "饭友"} 约你吃饭`,
+    `${m.host.nickname ?? "搭子"} 约你吃饭`,
     (name) => [
-      `${name}，${m.host.nickname ?? "你的饭友"} 发起了「${m.title}」，地点 ${m.restaurant}。`,
+      `${name}，${m.host.nickname ?? "你的搭子"} 发起了「${m.title}」，地点 ${m.restaurant}。`,
       m.startsAt ? `时间：${formatTime(m.startsAt)}。` : "时间还在投票，去选一下你方便的时间吧。",
     ],
     meetupLink(m.id, m.startsAt ? "查看饭局" : "去投票"),
@@ -116,7 +116,7 @@ export async function notifyEnded() {
       `下次还想见到谁？${m.title}`,
       (name) => [
         `${name}，「${m.title}」吃得怎么样？`,
-        "花 10 秒选一下下次还想不想见到同桌的人。只有双方都选“想再见”才会成为饭友，你的选择对方永远不会知道。",
+        "花 10 秒选一下下次还想不想见到同桌的人。只有双方都选“想再见”才会成为搭子，你的选择对方永远不会知道。",
       ],
       meetupLink(m.id, "去选"),
     );

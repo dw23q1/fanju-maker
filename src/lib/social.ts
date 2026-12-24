@@ -16,7 +16,7 @@ export async function getAvoidSet(userId: string) {
   return avoidSet(userId, ratings, blocks);
 }
 
-/** 饭友：互相“想再见”的人（F7）。 */
+/** 搭子：互相“想再见”的人（F7）。 */
 export async function getFriendIds(userId: string) {
   const ratings = await db.rating.findMany({
     where: { value: "AGAIN", OR: [{ raterId: userId }, { rateeId: userId }] },
