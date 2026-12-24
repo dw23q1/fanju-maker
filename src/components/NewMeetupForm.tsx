@@ -163,7 +163,7 @@ export function NewMeetupForm(p: Props) {
                 type="button"
                 aria-pressed={category === c.key}
                 onClick={() => setCategory(c.key)}
-                className={`rounded-full px-4 py-2 text-sm ${category === c.key ? "bg-ink font-bold text-white" : "bg-sesame text-ink"}`}
+                className={`rounded-control px-4 py-2 text-sm ${category === c.key ? "bg-ink font-bold text-white" : "bg-sesame text-ink"}`}
               >
                 {c[p.lang]}
               </button>
@@ -177,9 +177,9 @@ export function NewMeetupForm(p: Props) {
         </div>
         <div>
           <input type="hidden" name="isOnline" value={online ? "1" : ""} />
-          <div className="grid grid-cols-2 gap-2 rounded-full bg-sesame p-1 text-sm">
+          <div className="grid grid-cols-2 gap-2 rounded-control bg-sesame p-1 text-sm">
             {[false, true].map((v) => (
-              <button key={String(v)} type="button" aria-pressed={online === v} onClick={() => setOnline(v)} className={`rounded-full py-2 font-semibold ${online === v ? "bg-paper shadow" : "text-muted"}`}>
+              <button key={String(v)} type="button" aria-pressed={online === v} onClick={() => setOnline(v)} className={`rounded-control-inner py-2 font-semibold ${online === v ? "bg-paper shadow" : "text-muted"}`}>
                 {v ? C.online : C.offline}
               </button>
             ))}
@@ -207,9 +207,9 @@ export function NewMeetupForm(p: Props) {
       <fieldset className="card space-y-5">
         <legend className="px-1 text-sm font-bold text-chili">{C.when}</legend>
         <input type="hidden" name="timeMode" value={timeMode} />
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-sesame p-1 text-sm">
+        <div className="grid grid-cols-2 gap-1 rounded-control bg-sesame p-1 text-sm">
           {(["fixed", "flex"] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={timeMode === m} onClick={() => setTimeMode(m)} className={`rounded-full py-2 font-semibold ${timeMode === m ? "bg-paper shadow" : "text-muted"}`}>
+            <button key={m} type="button" aria-pressed={timeMode === m} onClick={() => setTimeMode(m)} className={`rounded-control-inner py-2 font-semibold ${timeMode === m ? "bg-paper shadow" : "text-muted"}`}>
               {m === "fixed" ? C.fixed : C.flex}
             </button>
           ))}

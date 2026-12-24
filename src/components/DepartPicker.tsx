@@ -46,7 +46,7 @@ export function DepartPicker(p: Props) {
     return p.lang === "zh" ? `${Number(mm)}/${Number(dd)} ${dayName(day)}` : `${dayName(day)} ${Number(dd)}/${Number(mm)}`;
   };
   const chip = (on: boolean) =>
-    `rounded-full px-4 py-2 text-sm font-semibold transition ${on ? "border-2 border-accent text-accent" : "border border-line text-ink hover:bg-sesame"}`;
+    `rounded-control px-4 py-2 text-sm font-semibold transition ${on ? "border-2 border-accent text-accent" : "border border-line text-ink hover:bg-sesame"}`;
 
   return (
     <form action={p.action} className="space-y-4">
@@ -64,7 +64,7 @@ export function DepartPicker(p: Props) {
                 setDate(p.dates[i]?.[0] ?? "");
               }}
               className={`relative grid aspect-square w-full max-w-10 place-items-center rounded-full text-[15px] font-bold transition-colors ${
-                !can ? "border-2 border-dashed border-line text-line" : day === i ? "bg-accent text-white shadow-[0_4px_12px_rgba(10,102,194,.3)]" : "border-2 border-accent text-accent hover:bg-accent-soft"
+                !can ? "border-2 border-dashed border-line text-line" : day === i ? "bg-accent text-white" : "border-2 border-accent text-accent hover:bg-accent-soft"
               }`}
             >
               {p.lang === "zh" ? d : d.slice(0, 2)}

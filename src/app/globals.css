@@ -1,20 +1,40 @@
 @import "tailwindcss";
 
+@utility rounded-control-inner {
+  border-radius: calc(var(--radius-control) - 4px);
+}
+
 @theme {
+  /* 2026-12-24 融合苹果和 LinkedIn：秩序参考 LinkedIn（中性浅灰底 cream，不用米色；白卡片 paper、细边框 line、不用阴影），
+     形状和字体参考苹果（圆角、系统字体）。蓝色只用在主按钮、链接和选中的控件上。 */
   /* 2026-12-24 主色改为专业蓝（替换亮橙）。白底对比度 5.7:1，图标、按钮、小字共用一个蓝；chili 是沿用的旧变量名 */
   --color-accent: #0a66c2;
   --color-accent-soft: #e8f1fa;
   --color-chili: #0a66c2;
   --color-chili-dark: #084c91;
-  --color-cream: #ffffff;
+  --color-cream: #f5f5f7;
   --color-paper: #ffffff;
-  --color-ink: #1c1b1a;
-  --color-muted: #6b6866;
-  --color-line: #eceae7;
-  --color-sesame: #f3f2f0;
+  --color-ink: #1d1d1f;
+  --color-muted: #6a6a6f;
+  --color-line: #dedee3;
+  --color-sesame: #e8e8ed;
   --color-jade: #2f7d62;
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-display: var(--font-sans);
+  /* 标题最粗用 700：苹果式的字重对比，不用 900 */
+  --font-weight-black: 700;
+  /* 圆角参考苹果：独立按钮和小标签用胶囊（rounded-full），卡片等容器用固定圆角，
+     标签页、搜索框、分段控件用 rounded-control；套在里面的元素 = 外层圆角 − 内边距（同心）。 */
+  --radius-control: 10px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 18px;
+  --radius-3xl: 26px;
+}
+
+/* 白色内容面板：细边框、没有阴影 */
+@utility panel {
+  @apply rounded-2xl border border-line bg-paper;
 }
 
 body {
@@ -48,6 +68,21 @@ body {
   font-family: var(--font-display);
 }
 
+/* 苹果的“连续曲线”圆角（squircle）：直边慢慢过渡到圆弧。支持的浏览器才用，其他浏览器是普通圆角。
+   同样数值下 squircle 切掉的角更少、看起来更方，所以半径放大约 1.7 倍。 */
+@supports (corner-shape: squircle) {
+  :root {
+    --radius-control: 17px;
+    --radius-lg: 13px;
+    --radius-xl: 20px;
+    --radius-2xl: 30px;
+    --radius-3xl: 44px;
+  }
+  .rounded-control, .rounded-control-inner, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .panel, .card, .field {
+    corner-shape: squircle;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
@@ -58,7 +93,7 @@ body {
   animation: login-in 180ms ease-out;
 }
 .login-dialog::backdrop {
-  background: rgb(28 27 26 / 0.45);
+  background: rgb(29 29 31 / 0.45);
   backdrop-filter: blur(2px);
   animation: login-fade 180ms ease-out;
 }
