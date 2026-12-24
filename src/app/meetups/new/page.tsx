@@ -31,7 +31,7 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
     <div>
       <h1 className="mb-1 text-3xl font-black">{preselected.length || again ? (en ? "Meet again" : "再约一次") : en ? "Post a plan" : "发起一个局"}</h1>
       <p className="mb-5 text-sm text-muted">
-        {en ? "Food, study, sport, day trips: anything legal. In-person plans must be in public places." : "吃饭、学习、运动、出去玩都可以，只要不违法。线下只能约在公共场所。"}
+        {en ? "Resume swaps, mock interviews, study groups, industry talks: say what it's for. In-person plans must be in public places." : "改简历、模拟面试、学习小组、行业分享都可以，写清楚想聊什么。线下只能约在公共场所。"}
       </p>
       <Notice params={params} />
       <NewMeetupForm

@@ -1,6 +1,8 @@
 # Smalltable
 
-Small plans with new people in Sydney. Post something you want to do, let a few people join, meet up, then privately choose who you'd like to see again.
+Small, semi-formal meetups in Sydney for careers, study and shared goals, such as swapping resumes, mock interviews and industry talks.
+
+The first version was a casual dining app. In a ten-person test it only worked as an acquaintance network: friends used it to plan with friends, which a group chat already does. The product is now about meeting people outside your circle. That usually takes more effort, because you don't know who they are or what they do, so everyone has a profile the others can read before they meet.
 
 **Try it:** [fanju-maker.vercel.app/meetups?lang=en](https://fanju-maker.vercel.app/meetups?lang=en) (you can look around without an account)
 
@@ -8,10 +10,10 @@ The site is new. When there are few real plans, it shows made-up ones in a separ
 
 ## How it works
 
-1. **Find or post a plan.** Eight categories, from food and study to sports and board games, in person or online.
+1. **Find or post a plan.** Say what it's for: a resume swap, a study group, a talk. In person or online.
 2. **Agree on a time.** Set one, or let the group vote. Friends can vote from an invite link without signing up.
-3. **Meet.** A plan closes to new people two hours before it starts, or earlier if the host decides. It needs at least two people to go ahead.
-4. **Choose who to see again.** Everyone picks "Again", "Either way" or "Not again" for each person.
+3. **See who's coming.** A plan closes to new people two hours before it starts, or earlier if the host decides. From then on, the people going can open each other's profiles: what they study, where they are now, such as looking for work, and the goal they're working towards. It needs at least two people to go ahead.
+4. **Meet, then choose who to see again.** Everyone picks "Again", "Either way" or "Not again" for each person.
 
 ## Product decisions
 
