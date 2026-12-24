@@ -56,11 +56,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </aside>
 
           <div className="min-w-0 flex-1">
-            <header className="sticky top-0 z-20 bg-white/95 backdrop-blur">
+            <header className="sticky top-0 z-20 bg-cream/90 backdrop-blur">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)_minmax(0,1fr)] lg:gap-4 lg:pb-4 lg:pl-4 lg:pr-10 lg:pt-6">
                 {/* 手机版不放 logo，搜索框占满，留出呼吸感 */}
                 <div aria-hidden="true" className="hidden lg:block" />
-                <form action="/meetups" role="search" className="flex h-11 items-center gap-2.5 rounded-full bg-sesame px-4 text-muted">
+                <form action="/meetups" role="search" className="flex h-11 items-center gap-2.5 rounded-control border border-line bg-paper px-4 text-muted focus-within:border-ink">
                   <Icon name="search" size={18} stroke={2} />
                   <label htmlFor="q" className="sr-only">{L.search}</label>
                   <input id="q" name="q" type="search" placeholder={L.search} className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted" />

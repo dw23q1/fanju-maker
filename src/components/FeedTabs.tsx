@@ -12,7 +12,7 @@ export function FeedTabs({ tabs, active, label, children }: { tabs: Tab[]; activ
   const [current, setCurrent] = useOptimistic(active);
   return (
     <>
-      <nav aria-label={label} className="-mx-5 mb-6 flex gap-1 overflow-x-auto px-5 text-[15px] lg:mx-0 lg:flex-wrap lg:px-0">
+      <nav aria-label={label} className="-mx-5 mb-6 flex gap-6 overflow-x-auto border-b border-line px-5 text-[15px] lg:mx-0 lg:gap-8 lg:px-0">
         {tabs.map((it) => (
           <a
             key={it.key}
@@ -27,7 +27,7 @@ export function FeedTabs({ tabs, active, label, children }: { tabs: Tab[]; activ
                 router.push(it.href, { scroll: false });
               });
             }}
-            className={`shrink-0 rounded-full px-[18px] py-2 ${current === it.key ? "bg-sesame font-bold text-ink" : "text-muted hover:text-ink"}`}
+            className={`shrink-0 border-b-2 pb-2.5 pt-1.5 ${current === it.key ? "border-ink font-bold text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {it.label}
           </a>

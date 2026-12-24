@@ -47,7 +47,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <div className="pt-2 lg:pt-4">
       {self && (
-        <p className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-sesame px-5 py-3.5 text-[15px]">
+        <p className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-sesame px-5 py-3.5 text-[15px]">
           {T.preview}
           <Link href="/me" className="btn-link sm:ml-auto">{T.back}</Link>
         </p>
@@ -63,20 +63,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       </ProfileHead>
 
       {goal && (
-        <section aria-label={T.want} className="mt-12 lg:mt-16">
+        <section aria-label={T.want} className="panel mt-4 p-5 sm:p-7">
           <GoalLine goal={goal} lang={lang} now={now} />
         </section>
       )}
 
       {person.showRecord && ended.length > 0 && (
-        <section className="mt-12">
+        <section className="panel mt-4 p-5 sm:p-7">
           <h2 className="mb-3 text-[17px] font-bold">{T.record(ended.length)}</h2>
           <CategoryCounts categories={ended.map((m) => m.category)} lang={lang} />
         </section>
       )}
 
       {!self && (
-        <details className="mt-16 max-w-[420px]">
+        <details className="mt-10 max-w-[420px]">
           <summary className="cursor-pointer text-sm text-muted">{T.report}</summary>
           <form action={reportUser} className="mt-3 space-y-2">
             <input type="hidden" name="reportedId" value={id} />

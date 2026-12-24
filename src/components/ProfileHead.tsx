@@ -14,7 +14,7 @@ export function ProfileHead({ user, noName, stage, children, actions }: {
   const tags = parseList(user.tags);
   const facts = [[user.school, user.major].filter(Boolean).join(" "), stage, user.ageRange].filter(Boolean);
   return (
-    <header className="flex flex-wrap items-start gap-x-7 gap-y-5 sm:flex-nowrap">
+    <header className="panel flex flex-wrap items-start gap-x-7 gap-y-5 p-5 sm:flex-nowrap sm:p-7">
       <Avatar name={user.nickname ?? "?"} url={user.avatarUrl} size={96} />
       <div className="min-w-0 flex-1 basis-[calc(100%-124px)] sm:basis-0">
         <h1 className="break-words text-[26px] font-black leading-tight">{user.nickname ?? noName}</h1>

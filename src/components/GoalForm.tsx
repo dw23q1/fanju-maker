@@ -15,7 +15,7 @@ export function GoalForm({ lang, goal, minDate }: {
 }) {
   const T = ME[lang].goal;
   const title = useRef<HTMLInputElement>(null);
-  const blank = "min-w-0 rounded-none border-0 border-b-[3px] border-accent bg-transparent px-1 pb-0.5 font-black text-ink outline-none placeholder:text-[#a8a4a0] focus:bg-sesame";
+  const blank = "min-w-0 rounded-none border-0 border-b-[3px] border-accent bg-transparent px-1 pb-0.5 font-black text-ink outline-none placeholder:text-[#a1a1a6] focus:bg-sesame";
   const dateInput = <input type="date" name="deadline" required min={minDate} defaultValue={goal?.deadline} aria-label={T.deadline} className={blank} />;
   return (
     <form action={saveGoal}>

@@ -112,7 +112,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         </p>
       </ProfileHead>
 
-      <section aria-label={T.goal.title} className="my-10 lg:my-14">
+      <section aria-label={T.goal.title} className="panel mb-8 mt-4 p-5 sm:p-7 lg:mb-10">
         {goal && !editing ? (
           <GoalTrail goal={goal} stops={stops} step={step} lang={lang} now={now} />
         ) : (
@@ -132,14 +132,14 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         )}
       </section>
 
-      <nav className="mb-7 flex gap-2" aria-label={T.mine}>
+      <nav className="mb-6 flex gap-6 border-b border-line text-[15px] lg:gap-8" aria-label={T.mine}>
         {TABS.map((key) => (
           <Link
             key={key}
             href={key === "meetups" ? "/me" : `/me?tab=${key}`}
             scroll={false}
             aria-current={tab === key ? "page" : undefined}
-            className={`rounded-full px-5 py-2 text-[15px] ${tab === key ? "bg-sesame font-bold text-ink" : "text-muted hover:text-ink"}`}
+            className={`-mb-px border-b-2 pb-2.5 pt-1.5 ${tab === key ? "border-ink font-bold text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {T.tabs[key]}
           </Link>
@@ -150,7 +150,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
         <div className="space-y-10">
           {absences.total >= ABSENCE_LIMIT && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{T.absence.limited(absences.total)}</p>}
           {toWrite && (
-            <p className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl bg-sesame px-5 py-4 text-[15px]">
+            <p className="flex flex-wrap items-center gap-x-5 gap-y-3 panel px-5 py-4 sm:px-7 text-[15px]">
               <span className="min-w-0 flex-1 basis-60">{T.howWas(toWrite.title)}</span>
               <Link href={`/me?tab=log#log-${toWrite.id}`} className="btn-ghost shrink-0">{T.write}</Link>
             </p>
@@ -166,7 +166,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
             {upcoming.length ? (
               cards(upcoming)
             ) : (
-              <p className="py-6 text-[15px] text-muted">
+              <p className="panel px-5 py-10 text-[15px] text-muted sm:px-7">
                 {T.noUpcoming}
                 <Link href="/meetups" className="text-chili underline underline-offset-4">{T.browse}</Link>
                 {T.or}
@@ -197,7 +197,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
           />
           {/* F9 缺席记录与申诉：没有就不显示 */}
           {absences.total > 0 && (
-            <section className="mt-12">
+            <section className="panel mt-8 p-5 sm:p-7">
               <h2 className="mb-3 text-[17px] font-bold">{T.absence.title}</h2>
               <div className="space-y-3 text-[15px]">
                 {absences.total >= ABSENCE_LIMIT && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{T.absence.limited(absences.total)}</p>}

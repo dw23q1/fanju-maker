@@ -76,7 +76,7 @@ export default async function NotificationsPage() {
     <div className="pt-2">
       <h1 className="mb-6 text-[28px] font-black">{lang === "en" ? "Notifications" : "通知"}</h1>
       {items.length ? (
-        <ul className="divide-y divide-line">
+        <ul className="panel divide-y divide-line px-5">
           {items.map((it) => {
             const sep = lang === "en" ? ", " : "、";
             const names = it.actors.slice(0, 2).map((a) => a.nickname ?? "?").join(sep) || (lang === "en" ? "Someone" : "有人");
@@ -99,7 +99,7 @@ export default async function NotificationsPage() {
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-[15px] ${it.unread ? "font-bold text-ink" : "text-[#3a3836]"}`}>{text}</span>
+                    <span className={`block text-[15px] ${it.unread ? "font-bold text-ink" : "text-[#3a3a3c]"}`}>{text}</span>
                     <span className="mt-0.5 block truncate text-sm text-muted">
                       {it.title ? `「${it.title}」 ` : ""}
                       {ago(it.at, lang)}
@@ -112,7 +112,7 @@ export default async function NotificationsPage() {
           })}
         </ul>
       ) : (
-        <p className="py-16 text-center text-sm text-muted">
+        <p className="panel px-5 py-16 text-center text-sm text-muted">
           {lang === "en" ? "Nothing yet. When someone joins your activity or invites you, it shows up here." : "还没有通知。有人加入你的局、邀请你，或者局有变化时，会出现在这里。"}
         </p>
       )}

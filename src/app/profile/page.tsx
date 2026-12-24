@@ -30,7 +30,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <div className="mt-4">
         <Notice params={params} lang={lang} />
       </div>
-      <form action={saveProfile} className="mt-8 grid gap-10 md:grid-cols-[minmax(0,1fr)_240px] md:gap-12">
+      <form action={saveProfile} className="panel mt-6 grid gap-10 p-5 sm:p-8 md:grid-cols-[minmax(0,1fr)_240px] md:gap-12">
         <input type="hidden" name="next" value={next} />
         <div className="space-y-6 md:order-1">
           <div className="grid gap-6 sm:grid-cols-2">

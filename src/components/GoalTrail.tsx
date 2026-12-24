@@ -64,7 +64,7 @@ export function GoalTrail({ goal, stops, step, lang, now = new Date() }: {
   const left = daysLeft(goal.deadline, now);
   const { hidden, past, next, later } = pickTimeline(stops, now);
   const day = (d: Date) => formatDay(d, lang, now);
-  const DOT = { counted: "bg-accent", past: "bg-[#b9b5b1]", next: "border-[3px] border-accent bg-white", step: "bg-ink" } as const;
+  const DOT = { counted: "bg-accent", past: "bg-[#aeaeb2]", next: "border-[3px] border-accent bg-white", step: "bg-ink" } as const;
   const toNode = (s: TrailStop): Node => ({
     key: s.id, date: day(s.at), title: s.title, sub: T.kind[s.kind], dot: DOT[s.kind], past: s.at <= now,
     href: s.kind === "step" ? undefined : `/meetups/${s.id}`,
@@ -78,7 +78,7 @@ export function GoalTrail({ goal, stops, step, lang, now = new Date() }: {
   ];
   // 手机版默认只留最近一个、今天、下一个和截止，其余点“看完整时间线”展开
   const key = new Set([past.at(-1)?.id, "today", next[0]?.id, "due"]);
-  // 今天之前的线是橙色，之后是灰色
+  // 今天之前的线是主色，之后是灰色
   const todayAt = left >= 0 ? nodes.findIndex((n) => n.key === "today") : nodes.length - 1;
   return (
     <div>

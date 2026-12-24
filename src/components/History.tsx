@@ -50,7 +50,7 @@ export function History({ meetups, closed, activeGoal, showRecord, lang }: {
     ...meetups.map((m) => ({ at: m.at, meetup: m, goal: null })),
     ...closed.map((g) => ({ at: g.closedAt, meetup: null, goal: g })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime());
-  if (!rows.length) return <p className="py-10 text-[15px] leading-relaxed text-muted">{T.empty}</p>;
+  if (!rows.length) return <p className="panel px-5 py-10 text-[15px] leading-relaxed text-muted sm:px-7">{T.empty}</p>;
   return (
     <>
       {meetups.length > 0 && (
@@ -62,10 +62,10 @@ export function History({ meetups, closed, activeGoal, showRecord, lang }: {
           <p className="text-sm text-muted sm:ml-auto">{T.private}</p>
         </div>
       )}
-      <ol>
+      <ol className="panel px-5 sm:px-7">
         {rows.map((r) =>
           r.goal ? (
-            <li key={r.goal.id} className="grid gap-x-8 gap-y-1 py-6 sm:grid-cols-[88px_minmax(0,1fr)]">
+            <li key={r.goal.id} className="grid gap-x-8 gap-y-1 border-b border-line py-6 last:border-0 sm:grid-cols-[88px_minmax(0,1fr)]">
               <time className="text-sm text-muted sm:pt-0.5">{formatDay(r.at, lang)}</time>
               <p className={`text-[17px] font-black ${r.goal.status === "DONE" ? "text-chili" : "text-muted"}`}>
                 {r.goal.status === "DONE" ? T.goalDone(r.goal.title) : T.goalDropped(r.goal.title)}

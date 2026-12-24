@@ -50,7 +50,7 @@ export function DayCircles({
               key={d}
               className={`relative grid ${dim} cursor-pointer select-none place-items-center rounded-full font-bold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${
                 enabledDays ? "border-2 border-accent text-accent has-[:checked]:bg-accent has-[:checked]:text-white" : "bg-sesame text-muted hover:bg-line has-[:checked]:bg-accent has-[:checked]:text-white"
-              } has-[:checked]:shadow-[0_4px_12px_rgba(10,102,194,.3)]`}
+              }`}
             >
               <input type="checkbox" name={`${prefix}day`} value={i} defaultChecked={selectedDays.includes(i)} className="sr-only" aria-label={label} />
               {lang === "zh" ? d : d.slice(0, 2)}
@@ -64,7 +64,7 @@ export function DayCircles({
           {BANDS[lang].map((b, i) => (
             <label
               key={b}
-              className="cursor-pointer select-none rounded-full bg-sesame px-4 py-1.5 text-sm font-semibold text-muted transition hover:bg-line has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
+              className="cursor-pointer select-none rounded-control bg-sesame px-4 py-1.5 text-sm font-semibold text-muted transition hover:bg-line has-[:checked]:bg-ink has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
             >
               <input type="checkbox" name={`${prefix}band`} value={i} defaultChecked={selectedBands.includes(i)} className="sr-only" />
               {lang === "zh" ? b : b[0].toUpperCase() + b.slice(1)}

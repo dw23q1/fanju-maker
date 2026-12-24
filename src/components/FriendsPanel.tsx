@@ -11,7 +11,7 @@ import { getFriendIds } from "@/lib/social";
 export async function FriendsPanel({ user }: { user: { id: string } }) {
   const [ids, lang] = await Promise.all([getFriendIds(user.id), getLang()]);
   const T = ME[lang].friends;
-  if (!ids.length) return <p className="py-10 text-[15px] leading-relaxed text-muted">{T.empty}</p>;
+  if (!ids.length) return <p className="panel px-5 py-10 text-[15px] leading-relaxed text-muted sm:px-7">{T.empty}</p>;
   const now = new Date();
   const [friends, shared] = await Promise.all([
     db.user.findMany({
@@ -46,14 +46,14 @@ export async function FriendsPanel({ user }: { user: { id: string } }) {
   return (
     <>
       {regulars.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-sesame px-5 py-4">
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 panel px-5 py-4 sm:px-7">
           <p className="min-w-0 flex-1 basis-60 text-[15px]">{T.regulars(regulars.map((f) => f.nickname).join(T.sep))}</p>
           <Link href={`/meetups/new?invite=${regulars.map((f) => f.id).join(",")}`} className="btn shrink-0">{T.regularsCta}</Link>
         </div>
       )}
       <form action="/meetups/new" className="group/list">
         <input type="hidden" name="private" value="1" />
-        <ul>
+        <ul className="panel px-5 sm:px-7">
           {list.map((f) => {
             const m = met.get(f.id);
             const goal = f.goals[0];

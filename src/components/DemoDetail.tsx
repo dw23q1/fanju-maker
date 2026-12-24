@@ -18,17 +18,17 @@ export function DemoDetail({ id, lang }: { id: string; lang: "zh" | "en" }) {
   const C = COPY[lang];
   const cat = categoryOf(m.category);
   return (
-    <div className="grid gap-8 pt-1 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12">
+    <div className="grid gap-8 pt-1 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-6">
       <div className="lg:sticky lg:top-24 lg:self-start">
         <div className="flex aspect-[4/3] w-full flex-col justify-between rounded-3xl p-6 sm:aspect-[4/5] sm:p-10 lg:aspect-auto lg:h-[min(calc(100dvh-140px),760px)]" style={{ background: cat.tint }}>
-          <div className="flex items-center justify-between text-sm font-medium text-[#3a3836]">
+          <div className="flex items-center justify-between text-sm font-medium text-[#3a3a3c]">
             <span>{cat[lang]}</span>
             <span className="rounded-full bg-white/60 px-3 py-1 text-xs">{C.example}</span>
           </div>
           <p className="text-[28px] font-black leading-[1.12] tracking-tight text-ink sm:text-[52px]">{m.title}</p>
         </div>
       </div>
-      <div className="min-w-0 pb-24 lg:pb-0">
+      <div className="min-w-0 pb-24 lg:self-start lg:rounded-3xl lg:border lg:border-line lg:bg-paper lg:p-7">
         <div className="flex items-center gap-3">
           <Avatar name={m.host.nickname ?? "?"} size={40} />
           <div>
@@ -48,13 +48,13 @@ export function DemoDetail({ id, lang }: { id: string; lang: "zh" | "en" }) {
             {m.people.map((p, i) => (
               <li key={i} className="flex flex-col items-center gap-1.5 text-center">
                 <Avatar name={p.nickname ?? "?"} size={48} />
-                <span className="w-full truncate text-xs text-[#3a3836]">{p.nickname}</span>
+                <span className="w-full truncate text-xs text-[#3a3a3c]">{p.nickname}</span>
               </li>
             ))}
           </ul>
         </section>
         <div className="mt-8 rounded-2xl bg-sesame p-5">
-          <p className="text-sm text-[#3a3836]">{C.banner}</p>
+          <p className="text-sm text-[#3a3a3c]">{C.banner}</p>
           <Link href={`/meetups/new?cat=${m.category}`} className="btn mt-4 h-12 w-full text-base">{C.cta}</Link>
         </div>
       </div>

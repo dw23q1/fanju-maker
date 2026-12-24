@@ -68,7 +68,7 @@ export function LoginModal({ lang, google, apple, dev }: { lang: Lang; google: b
       ref={ref}
       aria-labelledby="login-title"
       onClick={(e) => e.target === ref.current && close()}
-      className="login-dialog m-auto w-[min(92vw,400px)] rounded-3xl bg-white p-0 text-ink shadow-[0_24px_80px_rgba(28,27,26,0.22)]"
+      className="login-dialog m-auto w-[min(92vw,400px)] rounded-3xl bg-white p-0 text-ink shadow-[0_24px_80px_rgba(29,29,31,0.22)]"
     >
       <div className="relative px-8 pb-7 pt-9 text-center">
         <button type="button" onClick={close} aria-label={C.close} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted hover:bg-sesame hover:text-ink">

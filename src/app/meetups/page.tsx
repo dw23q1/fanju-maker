@@ -110,7 +110,7 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     <div>
       <Notice params={params} />
       {user && !isProfileComplete(user) && (
-        <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-sesame px-4 py-3 text-sm">
+        <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 panel px-4 py-3 text-sm">
           {L.completeProfile}
           <Link href="/profile?need=1" className="font-bold text-chili underline underline-offset-4">{L.completeProfileCta}</Link>
         </p>
@@ -131,7 +131,7 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
             items={feed.map((m) => ({ mine: mineOf(m), m: { ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } } }))}
           />
         ) : feed.length || demos.length ? (
-          <div className="columns-2 gap-5 sm:columns-3 sm:gap-6 xl:columns-4 2xl:columns-5">
+          <div className="columns-2 gap-3 sm:columns-3 sm:gap-5 xl:columns-4 2xl:columns-5">
             {feed.map((m) => (
               <ActivityCard key={m.id} lang={lang} mine={mineOf(m)} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
             ))}
