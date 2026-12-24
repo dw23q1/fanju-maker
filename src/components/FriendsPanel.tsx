@@ -16,7 +16,7 @@ export async function FriendsPanel({ user }: { user: { id: string } }) {
   const [friends, shared] = await Promise.all([
     db.user.findMany({
       where: { id: { in: ids } },
-      include: { goals: { where: { status: "ACTIVE", visible: true, deadline: { gte: now } }, orderBy: { createdAt: "desc" }, take: 1 } },
+      include: { goals: { where: { status: "ACTIVE", visible: true }, orderBy: { createdAt: "desc" }, take: 1 } },
     }),
     db.meetup.findMany({
       where: {
@@ -64,7 +64,7 @@ export async function FriendsPanel({ user }: { user: { id: string } }) {
                   <Avatar name={f.nickname ?? "?"} url={f.avatarUrl} size={56} />
                   <span className="min-w-0">
                     <span className="block text-[17px] font-bold">{f.nickname}</span>
-                    <span className="line-clamp-2 text-[15px] sm:line-clamp-1">{goal ? T.goal(formatDay(goal.deadline, lang), goal.title) : f.bio}</span>
+                    <span className="line-clamp-2 text-[15px] sm:line-clamp-1">{goal ? T.goal(goal.title) : f.bio}</span>
                     {m && <span className="mt-0.5 block truncate text-sm text-muted">{T.met(m.times)}<span className="hidden sm:inline">{lang === "zh" ? "，" : ". "}{T.last(formatDay(m.at, lang), m.place)}</span></span>}
                   </span>
                 </Link>

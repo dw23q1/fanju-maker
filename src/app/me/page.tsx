@@ -4,7 +4,7 @@ import { appealAbsence, closeGoal, logout } from "@/app/actions";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FriendsPanel } from "@/components/FriendsPanel";
 import { GoalForm } from "@/components/GoalForm";
-import { GoalTrail, type TrailStop } from "@/components/GoalTrail";
+import { GoalCard, Trail, type TrailStop } from "@/components/GoalTrail";
 import { History } from "@/components/History";
 import { ProfileHead } from "@/components/ProfileHead";
 import { LangSwitch } from "@/components/Shell";
@@ -12,13 +12,12 @@ import { Notice } from "@/components/ui";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { ABSENCE_LIMIT } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { againReveal, daysLeft, formatDay, stageLabel } from "@/lib/goals";
+import { againReveal, formatDay, stageLabel } from "@/lib/goals";
 import { getLang } from "@/lib/i18n";
 import { t } from "@/lib/lang";
 import { ME } from "@/lib/meText";
 import { meetupPhase, phaseLabel } from "@/lib/rules";
 import { getAbsences, getFriendIds } from "@/lib/social";
-import { toLocalInput } from "@/lib/time";
 
 const TABS = ["meetups", "log", "friends"] as const;
 
@@ -67,21 +66,24 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const goalTitle = new Map(goals.map((g) => [g.id, g.title]));
   const again = againReveal(user.id, ratings);
 
-  // 时间线上的点：定下目标之后、截止之前参加的局，加上做完的每一步
-  const stops: TrailStop[] = goal
-    ? all.flatMap((m) => {
-        if (!m.startsAt || m.startsAt > goal.deadline) return [];
-        const done = phase(m) === "ENDED";
-        const counted = done && mine(m).goalId === goal.id;
-        if (phase(m) === "FAILED" || (m.startsAt < goal.createdAt && !counted)) return [];
-        return [{ id: m.id, title: m.title, at: m.startsAt, kind: counted ? ("counted" as const) : done ? ("past" as const) : ("next" as const) }];
-      })
-    : [];
-  for (const s of goal?.steps ?? []) if (s.doneAt) stops.push({ id: s.id, title: s.title, at: s.doneAt, kind: "step" });
+  // 时间轴上的点。有目标：定下目标之后的局和做完的每一步；没有目标：加入以来所有的局、做完的步骤和搞定的目标
+  const stops: TrailStop[] = all.flatMap((m) => {
+    if (!m.startsAt || phase(m) === "FAILED") return [];
+    const done = phase(m) === "ENDED";
+    const counted = done && (goal ? mine(m).goalId === goal.id : !!mine(m).goalId);
+    if (goal && m.startsAt < goal.createdAt && !counted) return [];
+    return [{ id: m.id, title: m.title, at: m.startsAt, kind: counted ? ("counted" as const) : done ? ("past" as const) : ("next" as const) }];
+  });
+  for (const g of goal ? [goal] : goals) {
+    for (const s of g.steps) if (s.doneAt) stops.push({ id: s.id, title: s.title, at: s.doneAt, kind: "step" });
+    if (g.status === "DONE" && g.closedAt) stops.push({ id: g.id, title: g.title, at: g.closedAt, kind: "goal" });
+  }
   const step = goal?.steps.find((s) => !s.doneAt) ?? null;
   const editing = goal && params.goal === "edit";
   // 最近 14 天结束、还没写收获的局，只提醒最近一个
   const toWrite = ended.find((m) => !mine(m).takeaway && now.getTime() - m.startsAt!.getTime() < 14 * 86400000);
+
+  const trail = <Trail goal={goal} since={goal?.createdAt ?? user.createdAt} stops={stops} lang={lang} now={now} />;
 
   const cards = (list: typeof all) => (
     <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3 lg:gap-x-6">
@@ -114,17 +116,16 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
 
       <section aria-label={T.goal.title} className="panel mb-8 mt-4 p-5 sm:p-7 lg:mb-10">
         {goal && !editing ? (
-          <GoalTrail goal={goal} stops={stops} step={step} lang={lang} now={now} />
+          <GoalCard goal={goal} step={step} lang={lang}>{trail}</GoalCard>
         ) : (
           <>
           <GoalForm
             lang={lang}
-            minDate={toLocalInput(now).slice(0, 10)}
-            goal={goal ? { stage: goal.stage, title: goal.title, visible: goal.visible, deadline: daysLeft(goal.deadline, now) < 0 ? "" : toLocalInput(goal.deadline).slice(0, 10) } : undefined}
+            goal={goal ? { stage: goal.stage, title: goal.title, visible: goal.visible } : undefined}
           />
+          {!goal && <div className="mt-8 border-t border-line pt-7">{trail}</div>}
           {editing && (
             <div className="mt-6 flex gap-5">
-              <form action={closeGoal.bind(null, "DONE")}><button className="btn-link">{T.goal.done}</button></form>
               <form action={closeGoal.bind(null, "DROPPED")}><button className="btn-link">{T.goal.drop}</button></form>
             </div>
           )}

@@ -41,6 +41,7 @@ async function main() {
         data: {
           email: `test${i + 1}@example.com`, nickname: p.nickname, ageRange: p.ageRange, bio: p.bio, tags: j(p.tags),
           school: p.school, major: p.major, cuisines: j(p.cuisines), areas: j(p.areas), budgetMin: p.budget[0], budgetMax: p.budget[1],
+          createdAt: new Date(Date.now() - 90 * 24 * H),
         },
       }),
     );
@@ -71,7 +72,7 @@ async function main() {
       members: { create: [u[3], u[4], u[5], u[7]].map((x, i) => ({ userId: x.id, confirmedAt: i < 2 ? new Date() : null })) },
     },
   });
-  // 3. 已结束：小林、阿杰、Mia、大卫。小林和阿杰互选“想再见”→ 饭友
+  // 3. 已结束：小林、阿杰、Mia、大卫。小林和阿杰互选“想再见”→ 搭子
   const ended = await db.meetup.create({
     data: {
       hostId: u[1].id, title: "上周川菜局", theme: "新生局", cuisine: "川菜", restaurant: "示例川菜馆", address: "Pitt St（示例地址）",
@@ -123,16 +124,16 @@ async function main() {
   }
   // 7. 小林的个人页：一个达成的目标、一个进行中的目标，和围绕它们的局
   const doneGoal = await db.goal.create({
-    data: { userId: u[0].id, stage: "Y2", title: "认识 5 个同专业的人", deadline: at(-24 * 24), status: "DONE", createdAt: at(-70 * 24), closedAt: at(-25 * 24) },
+    data: { userId: u[0].id, stage: "UNI", title: "认识 5 个同专业的人", status: "DONE", createdAt: at(-70 * 24), closedAt: at(-25 * 24) },
   });
-  const goal = await db.goal.create({ data: { userId: u[0].id, stage: "Y2", title: "拿到 Big4 审计暑期实习", deadline: at(81 * 24), createdAt: at(-23 * 24) } });
+  const goal = await db.goal.create({ data: { userId: u[0].id, stage: "UNI", title: "拿到 Big4 审计暑期实习", createdAt: at(-23 * 24) } });
   await db.goalStep.createMany({
     data: [
       { goalId: goal.id, title: "改好英文简历", createdAt: at(-22 * 24), doneAt: at(-15 * 24) },
       { goalId: goal.id, title: "1 月底前交完三家网申", createdAt: at(-15 * 24) },
     ],
   });
-  await db.goal.create({ data: { userId: u[1].id, stage: "PG", title: "刷完 150 道 LeetCode", deadline: at(60 * 24), createdAt: at(-10 * 24) } });
+  await db.goal.create({ data: { userId: u[1].id, stage: "PG", title: "刷完 150 道 LeetCode", createdAt: at(-10 * 24) } });
   await db.user.update({ where: { id: u[0].id }, data: { showRecord: true } });
   const history: { title: string; category: string; place: string; days: number; who: number[]; goalId?: string; takeaway?: string }[] = [
     { title: "商科新生咖啡局", category: "FOOD", place: "Campus Coffee", days: -40, who: [4, 6], goalId: doneGoal.id, takeaway: "可乐也在 UNSW 附近住，约了下次一起自习" },

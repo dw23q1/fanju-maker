@@ -1,20 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { againReveal, cleanTakeaway, countByCategory, daysLeft, formatDay, parseDeadline, pickTimeline } from "../src/lib/goals";
+import { againReveal, cleanGoalTitle, cleanTakeaway, countByCategory, formatDay, pickTimeline } from "../src/lib/goals";
 
 const now = new Date("2026-12-24T08:00:00Z"); // 悉尼 12/24 19:00
 
 describe("目标", () => {
-  it("截止日期算到悉尼当天结束，今天也可以", () => {
-    expect(parseDeadline("2027-03-15", now)?.toISOString()).toBe("2027-03-15T12:59:00.000Z");
-    expect(parseDeadline("2026-12-24", now)).not.toBeNull();
-  });
-  it("过期、超过两年、不存在的日期和乱填都不收", () => {
-    for (const v of ["2026-12-23", "2029-12-24", "2027-02-30", "", "明年"]) expect(parseDeadline(v, now)).toBeNull();
-  });
-  it("按悉尼日历日数天数", () => {
-    expect(daysLeft(parseDeadline("2027-03-15", now)!, now)).toBe(81);
-    expect(daysLeft(parseDeadline("2026-12-24", now)!, now)).toBe(0);
-    expect(daysLeft(new Date("2026-12-23T12:59:00Z"), now)).toBe(-1);
+  it("去掉自己写的“我想”和句号，不重复", () => {
+    expect(cleanGoalTitle(" 我想把雅思考到 7 分。")).toBe("把雅思考到 7 分");
+    expect(cleanGoalTitle("I want to get IELTS 7.")).toBe("get IELTS 7");
+    expect(cleanGoalTitle("拿到暑期实习")).toBe("拿到暑期实习");
+    expect(cleanGoalTitle("想")).toBe("");
   });
   it("日期只在离得远时带年份", () => {
     expect(formatDay(new Date("2027-03-15T12:59:00Z"), "zh", now)).toBe("3 月 15 日");

@@ -23,7 +23,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     getLang(),
     db.user.findUnique({
       where: { id },
-      include: { goals: { where: { status: "ACTIVE", visible: true, deadline: { gte: now } }, orderBy: { createdAt: "desc" }, take: 1 } },
+      include: { goals: { where: { status: "ACTIVE", visible: true }, orderBy: { createdAt: "desc" }, take: 1 } },
     }),
     db.meetup.findMany({
       where: { cancelled: false, startsAt: { not: null }, members: { some: { userId: id, cancelledAt: null } } },
@@ -64,7 +64,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
       {goal && (
         <section aria-label={T.want} className="panel mt-4 p-5 sm:p-7">
-          <GoalLine goal={goal} lang={lang} now={now} />
+          <GoalLine goal={goal} lang={lang} />
         </section>
       )}
 

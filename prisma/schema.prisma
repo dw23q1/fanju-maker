@@ -59,14 +59,14 @@ model User {
   notificationsSent Notification[]  @relation("actor")
 }
 
-// 目标卡：阶段 + 目标 + 截止日期。同一时间只有一个进行中的目标
+// 目标卡：现在的状态 + 想做成的事。同一时间只有一个进行中的目标
 model Goal {
   id        String    @id @default(cuid())
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   stage     String // 见 src/lib/goals.ts STAGES
-  title     String // 接在“想在 X 月 X 日前”后面的半句话，如“拿到 Big4 暑期实习”
-  deadline  DateTime // 截止当天 23:59（悉尼时间）
+  title     String // 接在“想”后面的半句话，如“拿到 Big4 暑期实习”
+  deadline  DateTime? // 界面上不填了（2026-12-25 去掉截止日期），留着列以免改动正式库数据
   visible   Boolean   @default(true) // 同局的人能不能看到
   status    String    @default("ACTIVE") // ACTIVE 进行中 | DONE 达成了 | DROPPED 放下了
   createdAt DateTime  @default(now())

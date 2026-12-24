@@ -1,17 +1,16 @@
 // 目标卡的纯函数：不碰数据库，方便单元测试。
 import { TIME_ZONE } from "./constants";
-import { parseLocal, toLocalInput } from "./time";
+import { toLocalInput } from "./time";
 
 type Lang = "zh" | "en";
 
-/** 阶段。zh 接在“我现在”后面，en 接在“I'm in”后面。 */
+/** 现在的状态。zh 接在“我现在”后面，en 接在“I'm”后面。 */
 export const STAGES = [
-  { key: "Y1", zh: "大一", en: "first year" },
-  { key: "Y2", zh: "大二", en: "second year" },
-  { key: "Y3", zh: "大三以上", en: "third year or above" },
-  { key: "PG", zh: "读研", en: "postgrad" },
-  { key: "JOB", zh: "找工作", en: "a job search" },
-  { key: "WORK", zh: "已工作", en: "full-time work" },
+  { key: "UNI", zh: "大学在读", en: "at university" },
+  { key: "PG", zh: "读研", en: "in postgrad study" },
+  { key: "JOB", zh: "找工作", en: "looking for work" },
+  { key: "WORK", zh: "已工作", en: "working" },
+  { key: "FOUNDER", zh: "创业", en: "building a startup" },
 ] as const;
 export const isStage = (key: string) => STAGES.some((s) => s.key === key);
 export const stageLabel = (key: string, lang: Lang) => STAGES.find((s) => s.key === key)?.[lang] ?? "";
@@ -19,21 +18,10 @@ export const stageLabel = (key: string, lang: Lang) => STAGES.find((s) => s.key 
 export const GOAL_TITLE_MAX = 40;
 export const TAKEAWAY_LINES = 3;
 const DAY = 86400000;
-const MAX_DAYS = 730;
 
-/** YYYY-MM-DD → 悉尼时间当天 23:59；格式不对、日期不存在、已过期或超过两年返回 null。 */
-export function parseDeadline(value: string, now = new Date()): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const d = parseLocal(`${value}T23:59`);
-  if (!d || toLocalInput(d).slice(0, 10) !== value) return null;
-  return d > now && d.getTime() - now.getTime() <= MAX_DAYS * DAY ? d : null;
-}
-
-/** 按悉尼的日历日算还剩几天；今天截止 = 0，过期为负数。 */
-export function daysLeft(deadline: Date, now = new Date()): number {
-  const day = (d: Date) => Date.parse(`${toLocalInput(d).slice(0, 10)}T00:00:00Z`);
-  return Math.round((day(deadline) - day(now)) / DAY);
-}
+/** 目标接在“想”后面显示：去掉用户自己写的“我想 / 想要”和句末句号。 */
+export const cleanGoalTitle = (raw: string) =>
+  raw.trim().replace(/^(我?想要?|i want to )\s*/i, "").replace(/[。.]+$/, "").slice(0, GOAL_TITLE_MAX);
 
 /** “3 月 15 日” / “15 Mar”；离现在超过 11 个月才带年份。 */
 export function formatDay(d: Date, lang: Lang, now = new Date()): string {

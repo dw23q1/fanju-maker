@@ -7,16 +7,14 @@ import { GOAL_TITLE_MAX, STAGES } from "@/lib/goals";
 import { ME } from "@/lib/meText";
 import { SubmitButton } from "./SubmitButton";
 
-/** 填空造句式的目标表单：整张表单就是一句话，三个空 = 阶段、截止日期、目标。 */
-export function GoalForm({ lang, goal, minDate }: {
+/** 填空造句式的目标表单：整张表单就是一句话，两个空 = 现在的状态、想做成的事。 */
+export function GoalForm({ lang, goal }: {
   lang: "zh" | "en";
-  goal?: { stage: string; title: string; deadline: string; visible: boolean };
-  minDate: string;
+  goal?: { stage: string; title: string; visible: boolean };
 }) {
   const T = ME[lang].goal;
   const title = useRef<HTMLInputElement>(null);
   const blank = "min-w-0 rounded-none border-0 border-b-[3px] border-accent bg-transparent px-1 pb-0.5 font-black text-ink outline-none placeholder:text-[#a1a1a6] focus:bg-sesame";
-  const dateInput = <input type="date" name="deadline" required min={minDate} defaultValue={goal?.deadline} aria-label={T.deadline} className={blank} />;
   return (
     <form action={saveGoal}>
       {!goal && (
@@ -27,12 +25,10 @@ export function GoalForm({ lang, goal, minDate }: {
       )}
       <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-4 text-[22px] font-black leading-tight sm:text-[30px]">
         <span>{T.f1}</span>
-        <select name="stage" required defaultValue={goal?.stage ?? "Y2"} aria-label={T.stage} className={`${blank} cursor-pointer`}>
+        <select name="stage" required defaultValue={goal?.stage ?? "UNI"} aria-label={T.stage} className={`${blank} cursor-pointer`}>
           {STAGES.map((s) => <option key={s.key} value={s.key}>{s[lang]}</option>)}
         </select>
         <span>{T.f2}</span>
-        {dateInput}
-        <span>{T.f3}</span>
         <span className="flex min-w-0 basis-full items-baseline">
           <input ref={title} name="title" required maxLength={GOAL_TITLE_MAX} defaultValue={goal?.title} placeholder={T.placeholder} aria-label={T.title} className={`${blank} w-full max-w-[620px]`} />
           <span>{T.f4}</span>
