@@ -43,6 +43,7 @@ export const RATING_LABEL = {
   NEVER: "不想再见",
 } as const;
 export type RatingValue = keyof typeof RATING_LABEL;
+export const RATING_LABEL_EN: Record<RatingValue, string> = { AGAIN: "Again", NEUTRAL: "Either way", NEVER: "Not again" };
 
 // 活动分类：不只是吃饭，任何合法的组局都可以（2026-12 设计改版）
 export const CATEGORIES = [
