@@ -14,8 +14,8 @@ import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   return (await getLang()) === "en"
-    ? { title: "Smalltable · Sydney", description: "Food, study, sport, day trips: find people in Sydney who are up for it." }
-    : { title: "小桌 · 悉尼", description: "吃饭、学习、运动、出去玩，在悉尼凑一个局；结束后互相想再见，就成了搭子。" };
+    ? { title: "Smalltable · Sydney", description: "Small meetups in Sydney for careers, study and shared goals. See who you're meeting before you go." }
+    : { title: "小桌 · 悉尼", description: "在悉尼约一个有目的的小局：改简历、模拟面试、学习小组、行业分享。见面前先了解对方在做什么。" };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
