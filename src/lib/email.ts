@@ -16,13 +16,13 @@ export async function sendEmail(to: string, subject: string, lines: string[], li
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM ?? "饭局 <noreply@example.com>", to, subject, html }),
+    body: JSON.stringify({ from: process.env.EMAIL_FROM ?? "小桌 <noreply@example.com>", to, subject, html }),
   });
   if (!res.ok) throw new Error(`发送邮件失败：${res.status} ${await res.text()}`);
 }
 
 export async function sendLoginEmail(to: string, link: string) {
-  await sendEmail(to, "你的饭局登录链接", ["点击下面的链接登录，15 分钟内有效。", "如果不是你本人操作，忽略这封邮件即可。"], {
+  await sendEmail(to, "你的小桌登录链接", ["点击下面的链接登录，15 分钟内有效。", "如果不是你本人操作，忽略这封邮件即可。"], {
     href: link,
     label: "登录",
   });

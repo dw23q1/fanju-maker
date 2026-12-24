@@ -1,8 +1,8 @@
-# 搭子饭局 · 悉尼（fanju-maker）
+# 小桌 Smalltable · 悉尼（fanju-maker）
 
 按口味、区域和预算把人凑成 4–6 人的小饭局；吃完互相“想再见”的人成为饭友，之后一键复约。也可以当朋友之间的约饭工具：发一个投票链接到微信，大家不用注册就能选时间。
 
-需求见 PRD v0.3（Claude Doc）。“搭子饭局”是临时名字。
+需求见 PRD v0.3（Claude Doc）。产品名：小桌 / Smalltable（2026-12-24 起，之前叫“有局 / Upfor”）。
 
 ## 本地运行
 
@@ -60,7 +60,7 @@ npm run build
    - `ADMIN_EMAILS`：你自己的邮箱
    - `CRON_SECRET`：随便一串长随机字符
    - `MATCH_HARD_FILTER=false`（用户多了再改成 true）
-3. **邮件**：在 [Resend](https://resend.com) 验证一个你拥有的域名，填 `RESEND_API_KEY` 和 `EMAIL_FROM`（例如 `搭子饭局 <noreply@你的域名>`）。没有域名时只能发给自己的邮箱，可以先只用 Google 登录。
+3. **邮件**：在 [Resend](https://resend.com) 验证一个你拥有的域名，填 `RESEND_API_KEY` 和 `EMAIL_FROM`（例如 `小桌 <noreply@你的域名>`）。没有域名时只能发给自己的邮箱，可以先只用 Google 登录。
 4. **Google 登录**：在 Google Cloud Console 建 OAuth 客户端（Web 应用），回调地址填 `${APP_URL}/api/auth/google/callback`，把 ID 和密钥填进 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。Apple 登录需要付费的 Apple Developer 账号，可以晚点再加。
 5. **餐厅**：用管理员账号登录，在 `/admin` 停用示例餐厅，添加真实餐厅（系统凑局会从这里选）。
 6. **定时任务**：`vercel.json` 已配置每天 01:00 UTC（悉尼中午前后）调用 `/api/cron`：补发饭后提醒、重跑凑局、清理过期登录。Vercel 免费版定时任务每天最多一次；另外每次有人打开饭局广场也会顺带补发饭后提醒。

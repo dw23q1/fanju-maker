@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const oauth = oauthEnabled();
   return (
     <div className="mx-auto max-w-sm pt-6">
-      <h1 className="mb-1 text-3xl font-black">登录有局</h1>
+      <h1 className="mb-1 text-3xl font-black">登录小桌</h1>
       <p className="mb-6 text-sm text-muted">不用手机号。第一次使用需要上传一张本人照片、填一份简单资料。</p>
       <Notice params={params} />
       <a
