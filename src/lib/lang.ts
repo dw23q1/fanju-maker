@@ -6,6 +6,27 @@ export const LANG_COOKIE = "fj_lang";
 
 export const parseLang = (v: string | undefined | null): Lang => (v === "en" ? "en" : "zh");
 
+/**
+ * 打开网站时用哪种语言：手动选过的（cookie）优先，没选过就看浏览器的首选语言。
+ * 中英文里排在前面的那个优先，两个都没有就用英文；完全没有语言信息时保持中文。
+ */
+export function pickLang(saved: string | undefined | null, acceptLanguage: string | undefined | null): Lang {
+  if (saved === "zh" || saved === "en") return saved;
+  const langs = (acceptLanguage ?? "")
+    .split(",")
+    .map((part) => {
+      const [tag, ...params] = part.split(";").map((s) => s.trim().toLowerCase());
+      const q = params.find((p) => p.startsWith("q="));
+      return { tag, q: q ? Number(q.slice(2)) : 1 };
+    })
+    .filter((l) => l.tag && l.tag !== "*" && l.q > 0)
+    .sort((a, b) => b.q - a.q);
+  // 浏览器列表里中英文谁在前就用谁；两个都没有（例如只有法语）用英文
+  const first = langs.find((l) => /^(zh|en)(-|$)/.test(l.tag));
+  if (first) return first.tag.startsWith("zh") ? "zh" : "en";
+  return langs.length ? "en" : "zh";
+}
+
 const HAN = /\p{Script=Han}/u;
 
 /** 文本里是否有汉字。 */
