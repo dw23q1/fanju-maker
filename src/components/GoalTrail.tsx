@@ -76,6 +76,8 @@ export function GoalTrail({ goal, stops, step, lang, now = new Date() }: {
     ...next.map(toNode),
     { key: "due", date: day(goal.deadline), title: T.due, sub: later ? T.later(later) : undefined, dot: "border-[3px] border-ink bg-white", past: false, strong: true },
   ];
+  // 手机版默认只留最近一个、今天、下一个和截止，其余点“看完整时间线”展开
+  const key = new Set([past.at(-1)?.id, "today", next[0]?.id, "due"]);
   // 今天之前的线是橙色，之后是灰色
   const todayAt = left >= 0 ? nodes.findIndex((n) => n.key === "today") : nodes.length - 1;
   return (
@@ -87,11 +89,12 @@ export function GoalTrail({ goal, stops, step, lang, now = new Date() }: {
 
       {left >= 0 && <div className="mt-8"><CurrentStep step={step} lang={lang} /></div>}
 
-      <ol aria-label={T.trail} className="mt-8 sm:flex">
+      <div className="group/trail mt-8">
+      <ol aria-label={T.trail} className="sm:flex">
         {nodes.map((n, i) => {
           const last = i === nodes.length - 1;
           return (
-            <li key={n.key} className="relative grid min-w-0 grid-cols-[20px_72px_minmax(0,1fr)] gap-x-3 pb-5 last:pb-0 sm:block sm:flex-1 sm:pb-0 sm:pr-3">
+            <li key={n.key} className={`relative min-w-0 ${key.has(n.key) ? "grid" : "hidden group-has-[:checked]/trail:grid"} grid-cols-[20px_72px_minmax(0,1fr)] gap-x-3 pb-5 last:pb-0 sm:block sm:flex-1 sm:pb-0 sm:pr-3`}>
               {!last && <span aria-hidden="true" className={`absolute left-[9px] top-3 h-full w-0.5 sm:left-2 sm:top-[37px] sm:h-0.5 sm:w-full ${i < todayAt ? "bg-accent" : "bg-line"}`} />}
               <time className={`order-2 whitespace-nowrap text-[13px] leading-6 sm:block ${n.strong ? "font-bold text-ink" : "text-muted"}`}>{n.date}</time>
               <span aria-hidden="true" className="relative order-1 grid size-5 h-6 place-items-center sm:mt-0.5"><span className={`size-3.5 rounded-full ${n.dot}`} /></span>
@@ -107,6 +110,14 @@ export function GoalTrail({ goal, stops, step, lang, now = new Date() }: {
           );
         })}
       </ol>
+      {nodes.some((n) => !key.has(n.key)) && (
+        <label className="mt-4 inline-block cursor-pointer text-sm text-muted underline underline-offset-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink sm:hidden">
+          <input type="checkbox" className="sr-only" />
+          <span className="group-has-[:checked]/trail:hidden">{T.showAll}</span>
+          <span className="hidden group-has-[:checked]/trail:inline">{T.showLess}</span>
+        </label>
+      )}
+      </div>
 
       {left < 0 ? (
         <div className="mt-8">
