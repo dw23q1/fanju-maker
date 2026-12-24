@@ -61,8 +61,11 @@ body {
 .label {
   @apply mb-1.5 block text-sm font-semibold;
 }
-.chip {
-  @apply inline-flex items-center rounded-full bg-sesame px-2.5 py-0.5 text-xs text-ink;
+/* 放在 components 层，页面上的工具类（例如选中后的 peer-checked:bg-jade）才能盖过它 */
+@layer components {
+  .chip {
+    @apply inline-flex items-center rounded-full bg-sesame px-2.5 py-0.5 text-xs text-ink;
+  }
 }
 .h-display {
   font-family: var(--font-display);
