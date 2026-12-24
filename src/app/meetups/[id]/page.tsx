@@ -22,7 +22,7 @@ import { DepartPicker } from "@/components/DepartPicker";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Avatar, budgetText, Notice, Section } from "@/components/ui";
 import { appUrl, getCurrentUser } from "@/lib/auth";
-import { AUTO_DEPART_HOURS, categoryOf, MIN_TO_DEPART, RATING_LABEL, type RatingValue } from "@/lib/constants";
+import { AUTO_DEPART_HOURS, categoryOf, MIN_TO_DEPART, RATING_LABEL, RATING_LABEL_EN, type RatingValue } from "@/lib/constants";
 import { Icon } from "@/components/Icon";
 import { db } from "@/lib/db";
 import { parseList } from "@/lib/json";
@@ -391,7 +391,7 @@ export default async function MeetupPage({
                           <label key={v} className="cursor-pointer">
                             <input type="radio" name={`r_${c.id}`} value={v} defaultChecked={(ratingOf.get(c.id) ?? "NEUTRAL") === v} className="peer sr-only" />
                             <span className={`chip px-3 py-1.5 text-sm ${v === "AGAIN" ? "peer-checked:bg-jade" : v === "NEVER" ? "peer-checked:bg-red-700" : "peer-checked:bg-ink"} peer-checked:text-white`}>
-                              {RATING_LABEL[v]}
+                              {(lang === "en" ? RATING_LABEL_EN : RATING_LABEL)[v]}
                             </span>
                           </label>
                         ))}

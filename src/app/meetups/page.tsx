@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { AUTO_DEPART_HOURS, CATEGORIES } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { demoCards } from "@/lib/demo";
+import { demoCardsFor } from "@/lib/demo";
 import { getLang } from "@/lib/i18n";
 import { parseList } from "@/lib/json";
 import { t, visibleIn } from "@/lib/lang";
@@ -83,13 +83,11 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
     .filter((m) => !hardFilter || tab !== "nearby" || myAreas.length === 0 || myAreas.includes(m.area))
     .sort((a, b) => (tab === "nearby" ? score(b) - score(a) : 0) || (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity));
 
-  // 真实帖子 1–5 个：画板排版（不补示例）；0 个：示例卡片；6 个以上：瀑布流
+  // 真实帖子 1–5 个：画板排版，下面另起一区放示例；0 个：只有示例区；6 个以上：瀑布流，不放示例（Daniel 2026-12-25）
   const board = !q && feed.length >= 1 && feed.length <= 5;
   const demos =
-    !q && feed.length === 0
-      ? demoCards(now)
-          .filter((m) => visibleIn(lang, m))
-          .filter((m) => (tab === "nearby" ? !m.isOnline : tab === "online" ? m.isOnline : m.category === tab))
+    !q && feed.length <= 5
+      ? demoCardsFor(lang, now).filter((m) => (tab === "nearby" ? !m.isOnline : tab === "online" ? m.isOnline : m.category === tab))
       : [];
 
   // “线上”相对没那么重要，放在最后（Daniel 2026-12-18）
@@ -130,20 +128,29 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
             scope={tab === "nearby" ? L.boardScopeAll : tabs.find((x) => x.key === tab)!.label}
             items={feed.map((m) => ({ mine: mineOf(m), m: { ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } } }))}
           />
-        ) : feed.length || demos.length ? (
+        ) : feed.length ? (
           <div className="columns-2 gap-3 sm:columns-3 sm:gap-5 xl:columns-4 2xl:columns-5">
             {feed.map((m) => (
               <ActivityCard key={m.id} lang={lang} mine={mineOf(m)} m={{ ...m, people: m.members.map((x) => (user ? x.user : { nickname: x.user.nickname, avatarUrl: null })), host: user ? m.host : { ...m.host, avatarUrl: null } }} />
             ))}
-            {demos.map((m) => (
-              <ActivityCard key={m.id} lang={lang} m={m} demo />
-            ))}
           </div>
-        ) : (
+        ) : demos.length ? null : (
           <p className="rounded-2xl border border-dashed border-line px-4 py-12 text-center text-sm text-muted">
             {L.empty}{" "}
             <Link href="/meetups/new" className="font-bold text-chili underline underline-offset-4">{L.emptyCta}</Link>
           </p>
+        )}
+
+        {demos.length > 0 && (
+          <section aria-labelledby="demo-head" className={board ? "mt-12 border-t border-line pt-8" : ""}>
+            <h2 id="demo-head" className="text-xl font-black">{L.demoHead}</h2>
+            <p className="mb-6 mt-1 text-sm text-muted">{L.demoNote}</p>
+            <div className="columns-2 gap-3 sm:columns-3 sm:gap-5 xl:columns-4 2xl:columns-5">
+              {demos.map((m) => (
+                <ActivityCard key={m.id} lang={lang} m={m} demo />
+              ))}
+            </div>
+          </section>
         )}
       </FeedTabs>
     </div>

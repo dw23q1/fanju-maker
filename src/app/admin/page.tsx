@@ -5,6 +5,8 @@ import { Empty, Notice, Section } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { AREAS, CUISINES } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { cohorts, funnel, SMALL_SAMPLE } from "@/lib/funnel";
+import { parseList } from "@/lib/json";
 import { computeMetrics } from "@/lib/metrics";
 import { formatDate, formatTime } from "@/lib/time";
 
@@ -14,10 +16,11 @@ const STATUS = { OPEN: "待处理", APPEALED: "已申诉", UPHELD: "成立", DIS
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   await requireAdmin();
-  const [userCount, profiled, meetups, ratings, noShows, reports, restaurants] = await Promise.all([
-    db.user.count(),
-    db.user.count({ where: { nickname: { not: null }, bio: { not: null } } }),
-    db.meetup.findMany({ select: { id: true, startsAt: true, cancelled: true, minSize: true, members: { select: { userId: true, cancelledAt: true } } } }),
+  const [users, profiled, meetups, ratings, noShows, reports, restaurants] = await Promise.all([
+    db.user.findMany({ select: { id: true, createdAt: true } }),
+    // 和 isProfileComplete 同一口径；照片很大，只在数据库里判断，不取出来
+    db.user.findMany({ where: { nickname: { notIn: [""] }, bio: { notIn: [""] }, ageRange: { not: null }, avatarUrl: { startsWith: "data:image/" } }, select: { id: true, tags: true } }),
+    db.meetup.findMany({ select: { id: true, startsAt: true, departedAt: true, cancelled: true, minSize: true, members: { select: { userId: true, joinedAt: true, cancelledAt: true } } } }),
     db.rating.findMany({ select: { meetupId: true, raterId: true, rateeId: true, value: true, createdAt: true } }),
     db.report.findMany({ where: { kind: "NO_SHOW", status: { not: "DISMISSED" }, meetupId: { not: null } }, select: { meetupId: true, reportedId: true } }),
     db.report.findMany({
@@ -28,6 +31,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     db.restaurant.findMany({ orderBy: [{ active: "desc" }, { area: "asc" }] }),
   ]);
   const m = computeMetrics(meetups, ratings, noShows.map((r) => ({ meetupId: r.meetupId!, reportedId: r.reportedId })));
+  const profileDone = new Set(profiled.filter((u) => parseList(u.tags).length >= 3).map((u) => u.id));
+  const people = users.map((u) => ({ ...u, profileDone: profileDone.has(u.id) }));
+  const absences = noShows.map((r) => ({ meetupId: r.meetupId!, reportedId: r.reportedId }));
+  const steps = funnel(people, meetups, ratings, absences);
+  const weeks = cohorts(people, meetups, absences).slice(0, 8);
   const show = (v: number | null) => (v == null ? "—" : `${v}%`);
   const tiles: [string, string, string][] = [
     ["本周互相想再见", String(m.mutualThisWeek), `累计 ${m.mutualTotal} 对（北极星）`],
@@ -35,7 +43,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     ["到场率", show(m.attendanceRate), "扣除被举报缺席"],
     ["饭后选择完成率", show(m.ratingRate), "已结束饭局的成员"],
     ["30 天复约率", show(m.repeat30Rate), `${m.repeatEligible} 人可计算`],
-    ["用户", String(userCount), `${profiled} 人填了资料`],
+    ["用户", String(users.length), `${profileDone.size} 人填完资料`],
   ];
 
   return (
@@ -52,6 +60,35 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <p className="text-[11px] text-muted">{sub}</p>
             </div>
           ))}
+        </div>
+      </Section>
+
+      <Section title="新用户走到哪一步">
+        <div className="card space-y-2">
+          {steps.map((s) => (
+            <div key={s.key} className="text-sm">
+              <div className="flex justify-between gap-3">
+                <span>{s.label}</span>
+                <span><b>{s.count}</b> 人{s.fromPrev != null && <span className="text-muted"> · 上一步的 {s.fromPrev}%</span>}</span>
+              </div>
+              <div className="mt-1 h-2 rounded-full bg-sesame"><div className="h-2 rounded-full bg-chili" style={{ width: `${users.length ? (s.count / users.length) * 100 : 0}%` }} /></div>
+            </div>
+          ))}
+          {users.length < SMALL_SAMPLE && <p className="text-xs text-muted">不到 {SMALL_SAMPLE} 人，比例只作参考，先看人数。</p>}
+        </div>
+      </Section>
+
+      <Section title="按注册周看留存">
+        <div className="card overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-muted"><tr><th className="py-1 pr-3">注册周</th><th className="pr-3">人数</th><th className="pr-3">7 天内加入</th><th className="pr-3">30 天内吃过</th><th>再吃一次</th></tr></thead>
+            <tbody>
+              {weeks.map((c) => (
+                <tr key={c.week}><td className="whitespace-nowrap py-1 pr-3">{c.week.slice(5)}</td><td className="pr-3">{c.size}</td><td className="pr-3">{show(c.joined7)}</td><td className="pr-3">{show(c.ate30)}</td><td>{show(c.again30)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-muted">“—”表示还没过完观察期。“再吃一次”是第一次饭局后 30 天内。</p>
         </div>
       </Section>
 

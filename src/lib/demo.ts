@@ -1,6 +1,8 @@
 import type { CardItem } from "@/components/ActivityCard";
+import { postLang, type Lang } from "./lang";
 
-// 广场还没有真实帖子时显示的示例，页面上会标“示例”，点进去是示例详情页（DemoDetail）
+// 真实帖子少于 6 个时另起一区显示的示例。人物和活动都是虚构的，页面上会写明并逐张标“示例”；
+// 只在这个文件里，不进数据库，所以不影响后台的漏斗、留存和其他指标。点进去是示例详情页（DemoDetail）。
 type Demo = Omit<CardItem, "startsAt" | "host" | "people"> & { inDays: number; hour: number; host: string; people: string[] };
 
 const raw: Demo[] = [
@@ -16,12 +18,14 @@ const raw: Demo[] = [
   { id: "demo-10", title: "周日 Paddy's Market 买菜，回来一起包饺子", category: "FOOD", isOnline: false, restaurant: "Paddy's Market", area: "Haymarket", inDays: 6, hour: 11, host: "饺子", people: ["花卷", "馒头"] },
   { id: "demo-11", title: "蓝山一日游，拼车", category: "OUTING", isOnline: false, restaurant: "Katoomba", area: "蓝山", inDays: 7, hour: 7, host: "老张", people: ["阿瑶", "Sam", "Nina"] },
   { id: "demo-12", title: "简历互改 + 面试经验分享", category: "TALK", isOnline: false, restaurant: "UTS Building 2", area: "Ultimo", inDays: 4, hour: 15, host: "Grace", people: ["小A", "Eric", "米粒", "豆豆", "Vic"] },
-  { id: "demo-e1", title: "Weekly badminton, looking for regulars", category: "SPORTS", isOnline: false, restaurant: "Roundhouse Courts", area: "Kensington", inDays: 2, hour: 18, host: "Alex", people: ["Priya", "Sam"] },
-  { id: "demo-e2", title: "Board game night, beginners welcome", category: "GAMES", isOnline: false, restaurant: "The Games Shop", area: "CBD", inDays: 3, hour: 19, host: "Jordan", people: ["Mei", "Chris", "Tara"] },
-  { id: "demo-e3", title: "Dumplings in Chinatown", category: "FOOD", isOnline: false, restaurant: "Mamak", area: "Haymarket", inDays: 1, hour: 18, host: "Hannah", people: ["Ollie"] },
-  { id: "demo-e4", title: "Sunday coastal walk, Bondi to Bronte", category: "OUTING", isOnline: false, restaurant: "Bondi Icebergs", area: "Bondi", inDays: 4, hour: 8, host: "Lucas", people: ["Ava", "Noah", "Isla", "Ken", "Ruby"] },
-  { id: "demo-e5", title: "Online study sprint before finals", category: "STUDY", isOnline: true, restaurant: "Zoom", area: "线上", inDays: 2, hour: 20, host: "Sophie", people: ["Raj", "Emma"] },
-  { id: "demo-e6", title: "Art Gallery NSW, then coffee", category: "SHOWS", isOnline: false, restaurant: "Art Gallery of NSW", area: "The Domain", inDays: 5, hour: 13, host: "Ethan", people: ["Zara"] },
+  { id: "demo-e1", title: "Noodles, then a Chinatown walk", category: "FOOD", isOnline: false, restaurant: "Dixon Street", area: "Haymarket", inDays: 1, hour: 18, host: "Hannah", people: ["Ollie", "Priya"] },
+  { id: "demo-e2", title: "Badminton doubles, two spots left", category: "SPORTS", isOnline: false, restaurant: "Kensington courts", area: "Kensington", inDays: 2, hour: 18, host: "Alex", people: ["Sam"] },
+  { id: "demo-e3", title: "Board games for people who hate long rules", category: "GAMES", isOnline: false, restaurant: "Near Town Hall", area: "CBD", inDays: 3, hour: 19, host: "Jordan", people: ["Mei", "Chris", "Tara"] },
+  { id: "demo-e4", title: "Bondi to Bronte before it gets hot", category: "OUTING", isOnline: false, restaurant: "Bondi Beach", area: "Bondi", inDays: 4, hour: 8, host: "Lucas", people: ["Ava", "Noah", "Isla", "Ken"] },
+  { id: "demo-e5", title: "Two quiet hours on Zoom, cameras optional", category: "STUDY", isOnline: true, restaurant: "Zoom", area: "线上", inDays: 2, hour: 20, host: "Sophie", people: ["Raj", "Emma"] },
+  { id: "demo-e6", title: "One room at the Art Gallery, then coffee", category: "SHOWS", isOnline: false, restaurant: "Art Gallery of NSW", area: "The Domain", inDays: 5, hour: 13, host: "Ethan", people: ["Zara"] },
+  { id: "demo-e7", title: "Swap resumes over coffee", category: "TALK", isOnline: false, restaurant: "Fisher Library", area: "Camperdown", inDays: 3, hour: 15, host: "Grace", people: ["Dev", "Lily"] },
+  { id: "demo-e8", title: "Dumpling night, fold ten each", category: "FOOD", isOnline: false, restaurant: "Shared kitchen", area: "Ultimo", inDays: 6, hour: 17, host: "Wen", people: ["Theo", "Aisha", "Ben"] },
 ];
 
 export function demoCards(now = new Date()): (CardItem & { note: string })[] {
@@ -33,3 +37,6 @@ export function demoCards(now = new Date()): (CardItem & { note: string })[] {
     return { ...d, note: "", startsAt, host: { nickname: host, avatarUrl: null }, people: [host, ...people].map((n) => ({ nickname: n, avatarUrl: null })) };
   });
 }
+
+/** 示例跟随界面语言：英文界面只给英文示例，中文界面只给中文示例。 */
+export const demoCardsFor = (lang: Lang, now = new Date()) => demoCards(now).filter((m) => postLang(m) === lang);
