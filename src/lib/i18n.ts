@@ -1,7 +1,8 @@
 import "server-only";
-import { cookies } from "next/headers";
-import { LANG_COOKIE, parseLang } from "./lang";
+import { cookies, headers } from "next/headers";
+import { LANG_COOKIE, pickLang } from "./lang";
 
 export async function getLang() {
-  return parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  const [c, h] = await Promise.all([cookies(), headers()]);
+  return pickLang(c.get(LANG_COOKIE)?.value, h.get("accept-language"));
 }
