@@ -32,7 +32,7 @@ import { commonGround, hasStarted, phaseLabel } from "@/lib/rules";
 import { DETAIL } from "@/lib/detailText";
 import { getLang } from "@/lib/i18n";
 import { BAND_TIMES, bandsOf, dayCounts, daysOf, nextDates, parseSlots, slotOf, slotSummary, suggestTimes } from "@/lib/slots";
-import { formatCardTime, formatTime, parseLocal } from "@/lib/time";
+import { formatCardTime, parseLocal } from "@/lib/time";
 
 export default async function MeetupPage({
   params,
@@ -315,7 +315,7 @@ export default async function MeetupPage({
                           const chosen = m.startsAt?.getTime() === o.startsAt.getTime();
                           return (
                             <tr key={o.id} className={`border-t border-line ${chosen ? "bg-emerald-50" : ""}`}>
-                              <td className="py-2 pr-2 font-semibold whitespace-nowrap">{formatTime(o.startsAt)}{chosen && " ✓"}</td>
+                              <td className="py-2 pr-2 font-semibold whitespace-nowrap">{formatCardTime(o.startsAt, lang)}{chosen && " ✓"}</td>
                               <td className="py-2 pr-2">
                                 <span className="font-bold text-jade">{yes.length}</span>
                                 {maybe.length > 0 && <span className="text-muted"> +{maybe.length}?</span>}
@@ -413,7 +413,7 @@ export default async function MeetupPage({
                       <Avatar name={msg.user.nickname ?? "?"} url={msg.user.avatarUrl} size={28} />
                       <p>
                         <span className="font-semibold">{msg.user.nickname}</span>
-                        <span className="ml-2 text-xs text-muted">{formatTime(msg.createdAt)}</span>
+                        <span className="ml-2 text-xs text-muted">{formatCardTime(msg.createdAt, lang)}</span>
                         <br />
                         {msg.body}
                       </p>
