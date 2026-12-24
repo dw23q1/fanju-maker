@@ -14,8 +14,8 @@ import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   return (await getLang()) === "en"
-    ? { title: "Upfor · Sydney", description: "Food, study, sport, day trips: find people in Sydney who are up for it." }
-    : { title: "有局 · 悉尼", description: "吃饭、学习、运动、出去玩，在悉尼凑一个局；结束后互相想再见，就成了搭子。" };
+    ? { title: "Smalltable · Sydney", description: "Food, study, sport, day trips: find people in Sydney who are up for it." }
+    : { title: "小桌 · 悉尼", description: "吃饭、学习、运动、出去玩，在悉尼凑一个局；结束后互相想再见，就成了搭子。" };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };

@@ -7,7 +7,7 @@ import { Avatar } from "./ui";
 import { formatCardTime } from "@/lib/time";
 
 const COPY = {
-  zh: { banner: "这是示例帖子，用来展示有局上的局长什么样。", cta: "发起一个类似的局", host: "发起人", joined: (n: number) => `${n} 人已加入`, who: "谁会来", online: "线上", example: "示例" },
+  zh: { banner: "这是示例帖子，用来展示小桌上的局长什么样。", cta: "发起一个类似的局", host: "发起人", joined: (n: number) => `${n} 人已加入`, who: "谁会来", online: "线上", example: "示例" },
   en: { banner: "This is an example post, to show what plans look like here.", cta: "Post a plan like this", host: "Host", joined: (n: number) => `${n} joined`, who: "Who's coming", online: "Online", example: "Example" },
 };
 

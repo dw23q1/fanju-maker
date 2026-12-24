@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "隐私政策 · 搭子饭局" };
+export const metadata: Metadata = { title: "隐私政策 · 小桌" };
 
 const SECTIONS: [string, string[]][] = [
   [
