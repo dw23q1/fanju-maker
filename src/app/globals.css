@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  /* 2026-12 设计改版“亮橙”：accent 用于图标、圆点、logo 等大面积/大字；chili 用于按钮和小字（对比度 ≥ 4.5:1） */
-  --color-accent: #ff5a1f;
-  --color-chili: #c2410c;
-  --color-chili-dark: #9a3412;
+  /* 2026-12-24 主色改为专业蓝（替换亮橙）。白底对比度 5.7:1，图标、按钮、小字共用一个蓝；chili 是沿用的旧变量名 */
+  --color-accent: #0a66c2;
+  --color-accent-soft: #e8f1fa;
+  --color-chili: #0a66c2;
+  --color-chili-dark: #084c91;
   --color-cream: #ffffff;
   --color-paper: #ffffff;
   --color-ink: #1c1b1a;

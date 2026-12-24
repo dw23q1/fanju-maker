@@ -52,7 +52,7 @@ export default async function MatchPage({ searchParams }: { searchParams: Promis
           <form action={requestMatch} className="card space-y-4">
             <div className="grid gap-2 sm:grid-cols-2">
               {slots.map((s, i) => (
-                <label key={s.getTime()} className={`flex cursor-pointer items-center justify-between rounded-xl border border-line px-3 py-2.5 has-[:checked]:border-chili has-[:checked]:bg-orange-50 ${taken.has(s.getTime()) ? "opacity-50" : ""}`}>
+                <label key={s.getTime()} className={`flex cursor-pointer items-center justify-between rounded-xl border border-line px-3 py-2.5 has-[:checked]:border-chili has-[:checked]:bg-accent-soft ${taken.has(s.getTime()) ? "opacity-50" : ""}`}>
                   <span className="flex items-center gap-2">
                     <input type="radio" name="slot" value={s.getTime()} defaultChecked={i === 0} disabled={taken.has(s.getTime())} className="accent-chili" />
                     <span className="font-semibold">{formatTime(s)}</span>
