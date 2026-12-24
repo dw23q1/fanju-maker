@@ -33,11 +33,13 @@ const MOBILE_RATIOS = ["4 / 5", "3 / 4", "2 / 3"];
 const indexOf = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % RATIOS.length;
 
 /** 广场卡片：封面写做什么，下面写在哪、谁发起、谁已经来了（头像叠在一起）。没有照片时用分类色 + 大字自动生成封面。 */
-export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, className = "mb-4 sm:mb-5" }: {
+export function ActivityCard({ m, lang, demo = false, mine, tag, ratio, titleSize, className = "mb-4 sm:mb-5" }: {
   m: CardItem;
   lang: Lang;
   demo?: boolean;
   mine?: "host" | "member";
+  /** 右上角的深色标签，“我”页用来显示进度（招募中、已发车…），代替 mine */
+  tag?: string;
   /** 画板排版时指定封面比例和标题字号 */
   ratio?: string;
   titleSize?: number;
@@ -58,7 +60,7 @@ export function ActivityCard({ m, lang, demo = false, mine, ratio, titleSize, cl
           <span>{m.startsAt ? formatCardTime(m.startsAt, lang) : m.flexSlots ? slotSummary(parseSlots(m.flexSlots), lang) : L.tbd}</span>
           <span className="flex shrink-0 gap-1.5 whitespace-nowrap">
             {m.isOnline && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-ink">{L.online}</span>}
-            {mine && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-white">{mine === "host" ? L.mine : L.joinedBadge}</span>}
+            {(tag || mine) && <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-white">{tag ?? (mine === "host" ? L.mine : L.joinedBadge)}</span>}
             {demo && <span className="rounded-full bg-white/60 px-2.5 py-0.5 text-xs text-[#3a3a3c]">{L.demo}</span>}
           </span>
         </div>

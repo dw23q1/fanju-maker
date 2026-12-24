@@ -4,7 +4,7 @@ Small plans with new people in Sydney. Post something you want to do, let a few 
 
 **Try it:** [fanju-maker.vercel.app/meetups?lang=en](https://fanju-maker.vercel.app/meetups?lang=en) (you can look around without an account)
 
-The site is new. When there are few real plans, it shows made-up ones in a separate section, each labelled "Example". Pages are in English and Chinese; the profile, Me, friends, privacy and admin pages are still Chinese only. The repository is called `fanju-maker` because the first version was a dinner planner ("fanju" is a meal with friends).
+The site is new. When there are few real plans, it shows made-up ones in a separate section, each labelled "Example". Pages are in English and Chinese; the privacy and admin pages are still Chinese only. The repository is called `fanju-maker` because the first version was a dinner planner ("fanju" is a meal with friends).
 
 ## How it works
 
@@ -50,6 +50,9 @@ npm run build
 | `src/app/meetups` | Home feed, plan page, voting, new plan form |
 | `src/app/i/[token]` | Invite link and voting without an account |
 | `src/app/admin` | Metrics, reports and appeals |
+| `src/app/me` | Your goal, timeline, past plans and friends |
+| `src/app/u/[id]` | What people who have met you can see |
+| `src/lib/goals.ts` | Goal, timeline and notes rules |
 | `src/lib/rules.ts` | When a plan goes ahead, mutual "Again", who is kept apart |
 | `src/lib/funnel.ts` | New-user funnel and weekly groups |
 | `src/lib/matching.ts` | Automatic dinner groups from the first version. The page still exists at `/match` but nothing links to it |
@@ -70,7 +73,7 @@ The live site runs on Vercel with a Neon database.
 
 ## Not done yet
 
-- English versions of the profile, Me, friends, privacy and admin pages
+- English versions of the privacy and admin pages
 - Distance search (plans show an area instead)
 - Account bans after a confirmed harassment report; today the two people are only blocked from each other
 - Apple sign-in has not been tested with a real Apple developer account

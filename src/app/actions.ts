@@ -17,7 +17,7 @@ import {
   requireProfile,
   requireUser,
 } from "@/lib/auth";
-import { AGE_RANGES, AREAS, CATEGORIES, MAX_SIZE_RANGE, MIN_TO_DEPART, ONLINE_AREA } from "@/lib/constants";
+import { AGE_RANGES, AREAS, CATEGORIES, MAX_SIZE_RANGE, MAX_TAGS, MIN_TO_DEPART, ONLINE_AREA } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
 import { active, canSee, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
@@ -28,6 +28,7 @@ import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { areaFromAddress } from "@/lib/places";
+import { cleanGoalTitle, cleanTakeaway, GOAL_TITLE_MAX, isStage } from "@/lib/goals";
 import { parseSlots, slotsFromForm } from "@/lib/slots";
 import { getLang } from "@/lib/i18n";
 import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
@@ -95,7 +96,7 @@ export async function saveProfile(formData: FormData) {
     .split(/[,，、\s]+/)
     .map((t) => t.trim())
     .filter(Boolean)
-    .slice(0, 6);
+    .slice(0, MAX_TAGS);
   const ageRange = text("ageRange", 10);
   const avatarRaw = String(formData.get("avatarUrl") ?? "");
   const avatarUrl = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatarRaw) && avatarRaw.length < 300_000 ? avatarRaw : avatarRaw ? undefined : null;
@@ -122,6 +123,68 @@ export async function saveProfile(formData: FormData) {
   if (!hasOwnPhoto(updated.avatarUrl)) fail(`/profile?next=${encodeURIComponent(next)}`, "请上传一张有你本人的真人照片");
   if (!isProfileComplete(updated)) fail(`/profile?next=${encodeURIComponent(next)}`, "资料还没填完：昵称、年龄段、一句话介绍和至少 3 个兴趣标签都是必填");
   redirect(`${next}${next.includes("?") ? "&" : "?"}saved=1`);
+}
+
+/* ---------------- 目标、收获、局履历 ---------------- */
+
+/** 定目标或改目标：同一时间只有一个进行中的，有就改它，没有就新建。 */
+export async function saveGoal(formData: FormData) {
+  const user = await requireUser("/me");
+  const en = (await getLang()) === "en";
+  const active = await db.goal.findFirst({ where: { userId: user.id, status: "ACTIVE" }, orderBy: { createdAt: "desc" } });
+  const back = active ? "/me?goal=edit" : "/me";
+  const stage = String(formData.get("stage") ?? "");
+  const title = cleanGoalTitle(String(formData.get("title") ?? ""));
+  if (!isStage(stage) || !title) fail(back, en ? "Fill in where you are and your goal" : "状态和目标都要填");
+  const data = { stage, title, visible: formData.get("visible") === "on" };
+  if (active) await db.goal.update({ where: { id: active.id }, data });
+  else await db.goal.create({ data: { ...data, userId: user.id } });
+  redirect("/me?saved=1");
+}
+
+/** 定下或修改现阶段这一步（一个目标同一时间只有一步没做完）。 */
+export async function saveStep(formData: FormData) {
+  const user = await requireUser("/me");
+  const title = String(formData.get("title") ?? "").trim().slice(0, GOAL_TITLE_MAX);
+  const goal = await db.goal.findFirst({ where: { userId: user.id, status: "ACTIVE" }, orderBy: { createdAt: "desc" }, include: { steps: { where: { doneAt: null } } } });
+  if (!goal || !title) redirect("/me");
+  if (goal.steps[0]) await db.goalStep.update({ where: { id: goal.steps[0].id }, data: { title } });
+  else await db.goalStep.create({ data: { goalId: goal.id, title } });
+  redirect("/me");
+}
+
+export async function finishStep(stepId: string) {
+  const user = await requireUser("/me");
+  await db.goalStep.updateMany({ where: { id: stepId, doneAt: null, goal: { userId: user.id } }, data: { doneAt: new Date() } });
+  redirect("/me");
+}
+
+/** 结束当前目标：达成了 / 放下了。之后可以定下一个。 */
+export async function closeGoal(status: "DONE" | "DROPPED") {
+  const user = await requireUser("/me");
+  if (status !== "DONE" && status !== "DROPPED") redirect("/me");
+  await db.goal.updateMany({ where: { userId: user.id, status: "ACTIVE" }, data: { status, closedAt: new Date() } });
+  redirect("/me");
+}
+
+/** 局后的三行收获，只有自己能看；可以勾“推进了目标”。 */
+export async function saveTakeaway(meetupId: string, formData: FormData) {
+  const user = await requireUser("/me?tab=log");
+  const m = await loadMeetup(meetupId);
+  if (!m || phaseOf(m) !== "ENDED" || !membershipOf(m, user.id)) fail("/me?tab=log", "局结束后才能写收获");
+  const goalId = String(formData.get("goalId") ?? "") || null;
+  const goal = goalId ? await db.goal.findFirst({ where: { id: goalId, userId: user.id } }) : null;
+  await db.meetupMember.update({
+    where: { meetupId_userId: { meetupId, userId: user.id } },
+    data: { takeaway: cleanTakeaway(String(formData.get("takeaway") ?? "")), goalId: goal?.id ?? null },
+  });
+  redirect(`/me?tab=log&saved=1#log-${meetupId}`);
+}
+
+export async function setShowRecord(show: boolean) {
+  const user = await requireUser("/me?tab=log");
+  await db.user.update({ where: { id: user.id }, data: { showRecord: show === true } });
+  redirect("/me?tab=log");
 }
 
 /* ---------------- F4 / F12 / F13 / F14 发起饭局 ---------------- */

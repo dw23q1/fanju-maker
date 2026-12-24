@@ -15,7 +15,7 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
   const user = await requireProfile("/meetups/new");
   const friendIds = await getFriendIds(user.id);
   const friends = await db.user.findMany({ where: { id: { in: friendIds } }, select: { id: true, nickname: true, avatarUrl: true } });
-  // “再约一次”：沿用上一次饭局的餐厅，并默认勾选那桌里的饭友
+  // “再约一次”：沿用上一次饭局的餐厅，并默认勾选那桌里的搭子
   const again = params.again
     ? await db.meetup.findFirst({ where: { id: params.again, members: { some: { userId: user.id } } }, include: { members: true } })
     : null;

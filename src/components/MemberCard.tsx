@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { blockUser, reportNoShow, reportUser } from "@/app/actions";
 import { Avatar } from "./ui";
 
@@ -22,7 +23,7 @@ export function MemberCard({ m, meetupId, isMe, canReportNoShow }: { m: CardMemb
         <Avatar name={m.nickname} url={m.avatarUrl} size={52} />
         <div className="min-w-0 flex-1">
           <p className="font-bold">
-            {m.nickname}
+            <Link href={`/u/${m.id}`} className="hover:underline">{m.nickname}</Link>
             {isMe && <span className="ml-1 text-xs font-normal text-muted">（我）</span>}
             {m.isHost && <span className="chip ml-2">发起人</span>}
           </p>

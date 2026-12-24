@@ -41,6 +41,7 @@ async function main() {
         data: {
           email: `test${i + 1}@example.com`, nickname: p.nickname, ageRange: p.ageRange, bio: p.bio, tags: j(p.tags),
           school: p.school, major: p.major, cuisines: j(p.cuisines), areas: j(p.areas), budgetMin: p.budget[0], budgetMax: p.budget[1],
+          createdAt: new Date(Date.now() - 90 * 24 * H),
         },
       }),
     );
@@ -71,7 +72,7 @@ async function main() {
       members: { create: [u[3], u[4], u[5], u[7]].map((x, i) => ({ userId: x.id, confirmedAt: i < 2 ? new Date() : null })) },
     },
   });
-  // 3. 已结束：小林、阿杰、Mia、大卫。小林和阿杰互选“想再见”→ 饭友
+  // 3. 已结束：小林、阿杰、Mia、大卫。小林和阿杰互选“想再见”→ 搭子
   const ended = await db.meetup.create({
     data: {
       hostId: u[1].id, title: "上周川菜局", theme: "新生局", cuisine: "川菜", restaurant: "示例川菜馆", address: "Pitt St（示例地址）",
@@ -118,6 +119,45 @@ async function main() {
         hostId: u[m.host].id, title: m.title, category: m.category, isOnline: Boolean(m.online), restaurant: m.place,
         address: m.online ? "线上" : "示例地址", area: m.area, startsAt: at(m.hours), maxSize: m.max, note: m.note,
         members: { create: [m.host, ...m.joined].map((i, k) => ({ userId: u[i].id, confirmedAt: k === 0 ? new Date() : null })) },
+      },
+    });
+  }
+  // 7. 小林的个人页：一个达成的目标、一个进行中的目标，和围绕它们的局
+  const doneGoal = await db.goal.create({
+    data: { userId: u[0].id, stage: "UNI", title: "认识 5 个同专业的人", status: "DONE", createdAt: at(-70 * 24), closedAt: at(-25 * 24) },
+  });
+  const goal = await db.goal.create({ data: { userId: u[0].id, stage: "UNI", title: "拿到 Big4 审计暑期实习", createdAt: at(-23 * 24) } });
+  await db.goalStep.createMany({
+    data: [
+      { goalId: goal.id, title: "改好英文简历", createdAt: at(-22 * 24), doneAt: at(-15 * 24) },
+      { goalId: goal.id, title: "1 月底前交完三家网申", createdAt: at(-15 * 24) },
+    ],
+  });
+  await db.goal.create({ data: { userId: u[1].id, stage: "PG", title: "刷完 150 道 LeetCode", createdAt: at(-10 * 24) } });
+  await db.user.update({ where: { id: u[0].id }, data: { showRecord: true } });
+  const history: { title: string; category: string; place: string; days: number; who: number[]; goalId?: string; takeaway?: string }[] = [
+    { title: "商科新生咖啡局", category: "FOOD", place: "Campus Coffee", days: -40, who: [4, 6], goalId: doneGoal.id, takeaway: "可乐也在 UNSW 附近住，约了下次一起自习" },
+    { title: "Big4 网申一起填", category: "STUDY", place: "UNSW Law Library", days: -19, who: [1, 2], goalId: goal.id, takeaway: "Why audit 这题要写具体的经历，不要写公司介绍\n周日前把 Deloitte 的网申交掉\n阿杰说：先交三家，再慢慢改" },
+    { title: "考完去吃烤鱼", category: "FOOD", place: "Haymarket", days: -13, who: [1, 6] },
+    { title: "Case 练习，轮流当面试官", category: "STUDY", place: "Fisher Library", days: -8, who: [1, 2, 7], goalId: goal.id, takeaway: "先说结构再说数字，面试官才跟得上\n下次练 market sizing" },
+  ];
+  for (const h of history) {
+    const m = await db.meetup.create({
+      data: {
+        hostId: u[0].id, title: h.title, category: h.category, restaurant: h.place, address: "示例地址", area: "CBD", startsAt: at(h.days * 24),
+        members: { create: [{ userId: u[0].id, goalId: h.goalId, takeaway: h.takeaway }, ...h.who.map((i) => ({ userId: u[i].id }))] },
+      },
+    });
+    await db.rating.createMany({ data: h.who.slice(0, 2).flatMap((i) => [{ meetupId: m.id, raterId: u[0].id, rateeId: u[i].id, value: "AGAIN" }, { meetupId: m.id, raterId: u[i].id, rateeId: u[0].id, value: "AGAIN" }]) });
+  }
+  for (const n of [
+    { title: "群面模拟，每人说 3 分钟", place: "UTS Building 2", hours: 70, host: 0, who: [0, 1, 2] },
+    { title: "Mock interview，互相录像", place: "Fisher Library", hours: 170, host: 1, who: [1, 0, 4, 7] },
+  ]) {
+    await db.meetup.create({
+      data: {
+        hostId: u[n.host].id, title: n.title, category: "STUDY", restaurant: n.place, address: "示例地址", area: "Ultimo / UTS", startsAt: at(n.hours),
+        members: { create: n.who.map((i) => ({ userId: u[i].id })) },
       },
     });
   }

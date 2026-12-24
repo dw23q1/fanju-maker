@@ -1,56 +1,44 @@
 import Link from "next/link";
-import { appealAbsence, logout } from "@/app/actions";
 import { Suspense } from "react";
-import { MeetupListItem, type ListItem } from "@/components/MeetupListItem";
+import { appealAbsence, closeGoal, logout } from "@/app/actions";
+import { ActivityCard } from "@/components/ActivityCard";
 import { FriendsPanel } from "@/components/FriendsPanel";
+import { GoalForm } from "@/components/GoalForm";
+import { GoalCard, Trail, type TrailStop } from "@/components/GoalTrail";
+import { History } from "@/components/History";
+import { ProfileHead } from "@/components/ProfileHead";
 import { LangSwitch } from "@/components/Shell";
-import { Avatar, Empty, Notice, Section } from "@/components/ui";
+import { Notice } from "@/components/ui";
+import { isAdmin, requireUser } from "@/lib/auth";
+import { ABSENCE_LIMIT } from "@/lib/constants";
+import { db } from "@/lib/db";
+import { againReveal, formatDay, stageLabel } from "@/lib/goals";
 import { getLang } from "@/lib/i18n";
 import { t } from "@/lib/lang";
-import { isAdmin, requireUser } from "@/lib/auth";
-import { ABSENCE_LIMIT, RATING_LABEL, type RatingValue } from "@/lib/constants";
-import { db } from "@/lib/db";
-import { parseList } from "@/lib/json";
-import { meetupPhase } from "@/lib/rules";
+import { ME } from "@/lib/meText";
+import { meetupPhase, phaseLabel } from "@/lib/rules";
 import { getAbsences, getFriendIds } from "@/lib/social";
-import { formatDate } from "@/lib/time";
 
-export default async function MePage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | undefined>>;
-}) {
+const TABS = ["meetups", "log", "friends"] as const;
+
+export default async function MePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const user = await requireUser("/me");
-  const tab =
-    params.tab === "friends" || params.tab === "log" ? params.tab : "meetups";
-  const TABS = [
-    ["meetups", "我的局"],
-    ["friends", "饭友"],
-    ["log", "日志"],
-  ] as const;
+  const tab = TABS.find((k) => k === params.tab) ?? "meetups";
   const now = new Date();
 
-  const meetups = await db.meetup.findMany({
-    where: {
-      cancelled: false,
-      startsAt: { lt: now },
-      members: { some: { userId: user.id, cancelledAt: null } },
-    },
-    include: {
-      members: { where: { cancelledAt: null }, include: { user: true } },
-    },
-    orderBy: { startsAt: "desc" },
-  });
-  const ended = meetups.filter(
-    (m) => meetupPhase(m, m.members.length, now) === "ENDED",
-  );
-
-  // 从首页挪过来：邀请我的局、我参加的局（首页只放广场）
   const include = {
-    members: { where: { cancelledAt: null }, include: { user: true } },
+    host: true,
+    members: { where: { cancelledAt: null }, include: { user: true }, orderBy: { joinedAt: "asc" } },
   } as const;
-  const [invited, mine, lang] = await Promise.all([
+  const [lang, all, invited, goals, friendIds, absences, ratings] = await Promise.all([
+    getLang(),
+    // 我参加的所有局：接下来的、已经结束的都从这里分
+    db.meetup.findMany({
+      where: { cancelled: false, members: { some: { userId: user.id, cancelledAt: null } } },
+      include,
+      orderBy: { startsAt: "asc" },
+    }),
     db.meetup.findMany({
       where: {
         cancelled: false,
@@ -61,268 +49,189 @@ export default async function MePage({
       include,
       orderBy: { startsAt: "asc" },
     }),
-    db.meetup.findMany({
-      where: {
-        cancelled: false,
-        members: { some: { userId: user.id, cancelledAt: null } },
-        OR: [
-          { startsAt: null },
-          { startsAt: { gt: new Date(now.getTime() - 3 * 3600000) } },
-        ],
-      },
-      include,
-      orderBy: { startsAt: "asc" },
-    }),
-    getLang(),
-  ]);
-  const toItem = (m: (typeof mine)[number], badge?: string): ListItem => ({
-    ...m,
-    count: m.members.length,
-    phase: meetupPhase(m, m.members.length, now),
-    ages: [
-      ...new Set(
-        m.members
-          .map((x) => x.user.ageRange)
-          .filter((a): a is string => Boolean(a)),
-      ),
-    ],
-    badge,
-  });
-  const [friendIds, absences, againRaters, myRatings] = await Promise.all([
+    db.goal.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, include: { steps: { orderBy: { createdAt: "asc" } } } }),
     getFriendIds(user.id),
     getAbsences(user.id),
-    db.rating.findMany({
-      where: { rateeId: user.id, value: "AGAIN" },
-      distinct: ["raterId"],
-      select: { raterId: true },
-    }),
-    db.rating.findMany({
-      where: { raterId: user.id, meetupId: { in: ended.map((m) => m.id) } },
-    }),
+    db.rating.findMany({ where: { OR: [{ raterId: user.id }, { rateeId: user.id }] }, select: { meetupId: true, raterId: true, rateeId: true, value: true } }),
   ]);
-  const myChoice = new Map(
-    myRatings.map((r) => [
-      `${r.meetupId}:${r.rateeId}`,
-      r.value as RatingValue,
-    ]),
+  const T = ME[lang];
+
+  const phase = (m: (typeof all)[number]) => meetupPhase(m, m.members.length, now);
+  const ended = all.filter((m) => phase(m) === "ENDED").reverse();
+  const upcoming = all.filter((m) => phase(m) !== "ENDED" && (!m.startsAt || m.startsAt.getTime() > now.getTime() - 3 * 3600000));
+  const mine = (m: (typeof all)[number]) => m.members.find((x) => x.userId === user.id)!;
+  const friends = new Set(friendIds);
+  const rated = new Set(ratings.filter((r) => r.raterId === user.id).map((r) => r.meetupId));
+  const goal = goals.find((g) => g.status === "ACTIVE") ?? null;
+  const goalTitle = new Map(goals.map((g) => [g.id, g.title]));
+  const again = againReveal(user.id, ratings);
+
+  // 时间轴上的点。有目标：定下目标之后的局和做完的每一步；没有目标：加入以来所有的局、做完的步骤和搞定的目标
+  const stops: TrailStop[] = all.flatMap((m) => {
+    if (!m.startsAt || phase(m) === "FAILED") return [];
+    const done = phase(m) === "ENDED";
+    const counted = done && (goal ? mine(m).goalId === goal.id : !!mine(m).goalId);
+    if (goal && m.startsAt < goal.createdAt && !counted) return [];
+    return [{ id: m.id, title: m.title, at: m.startsAt, kind: counted ? ("counted" as const) : done ? ("past" as const) : ("next" as const) }];
+  });
+  for (const g of goal ? [goal] : goals) {
+    for (const s of g.steps) if (s.doneAt) stops.push({ id: s.id, title: s.title, at: s.doneAt, kind: "step" });
+    if (g.status === "DONE" && g.closedAt) stops.push({ id: g.id, title: g.title, at: g.closedAt, kind: "goal" });
+  }
+  const step = goal?.steps.find((s) => !s.doneAt) ?? null;
+  const editing = goal && params.goal === "edit";
+  // 最近 14 天结束、还没写收获的局，只提醒最近一个
+  const toWrite = ended.find((m) => !mine(m).takeaway && now.getTime() - m.startsAt!.getTime() < 14 * 86400000);
+
+  const trail = <Trail goal={goal} since={goal?.createdAt ?? user.createdAt} stops={stops} lang={lang} now={now} />;
+
+  const cards = (list: typeof all) => (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3 lg:gap-x-6">
+      {list.map((m) => (
+        <ActivityCard key={m.id} m={{ ...m, people: m.members.map((x) => x.user) }} lang={lang} tag={phaseLabel(phase(m), lang)} ratio="6 / 5" className="min-w-0" />
+      ))}
+    </div>
   );
 
-  const stats = [
-    ["吃过的饭局", ended.length],
-    ["想再见你的人", againRaters.length],
-    ["饭友", friendIds.length],
-    ["缺席记录", absences.total],
-  ] as const;
-
   return (
-    <div>
-      <Notice params={params} />
-      <div className="mb-6 flex items-center gap-4">
-        <Avatar name={user.nickname ?? "?"} url={user.avatarUrl} size={64} />
-        <div className="min-w-0 flex-1">
-          <p className="text-xl font-bold">{user.nickname ?? "还没填昵称"}</p>
-          <p className="truncate text-sm text-muted">
-            {user.bio ?? user.email}
-          </p>
-          <p className="text-xs text-muted">
-            {parseList(user.tags).join(" · ")}
-          </p>
-        </div>
-        <Link href="/profile?next=/me" className="btn-ghost shrink-0">
-          编辑资料
-        </Link>
-      </div>
+    <div className="pt-2 lg:pt-4">
+      <Notice params={params} lang={lang} />
+      <ProfileHead
+        user={user}
+        noName={T.noName}
+        stage={goal ? stageLabel(goal.stage, lang) : undefined}
+        actions={
+          <>
+            <Link href="/profile?next=/me" className="btn-ghost flex-1 sm:flex-none">{T.edit}</Link>
+            <Link href={`/u/${user.id}`} className="btn-ghost flex-1 sm:flex-none">{T.seeAsOthers}</Link>
+          </>
+        }
+      >
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-[15px] text-muted">
+          <Link href="/me?tab=log" className="hover:text-ink"><b className="mr-1 text-lg text-ink">{ended.length}</b>{T.meetups}</Link>
+          <Link href="/me?tab=friends" className="hover:text-ink"><b className="mr-1 text-lg text-ink">{friendIds.length}</b>{T.friendsUnit}</Link>
+          {again !== null && <span><b className="mr-1 text-lg text-ink">{again}</b>{T.wantAgain}</span>}
+        </p>
+      </ProfileHead>
 
-      {/* F10 自己的 rating：只显示汇总，不显示谁选了什么 */}
-      <div className="mb-6 grid grid-cols-4 gap-2">
-        {stats.map(([label, value]) => (
-          <div key={label} className="card px-2 py-3 text-center">
-            <p
-              className={`h-display text-2xl font-bold ${label === "缺席记录" && value > 0 ? "text-red-700" : ""}`}
-            >
-              {value}
-            </p>
-            <p className="text-[11px] text-muted">{label}</p>
-          </div>
-        ))}
-      </div>
-      <p className="-mt-4 mb-6 text-xs text-muted">
-        只显示汇总数字，不会告诉你具体是谁选了什么。
-      </p>
+      <section aria-label={T.goal.title} className="panel mb-8 mt-4 p-5 sm:p-7 lg:mb-10">
+        {goal && !editing ? (
+          <GoalCard goal={goal} step={step} lang={lang}>{trail}</GoalCard>
+        ) : (
+          <>
+          <GoalForm
+            lang={lang}
+            goal={goal ? { stage: goal.stage, title: goal.title, visible: goal.visible } : undefined}
+          />
+          {!goal && <div className="mt-8 border-t border-line pt-7">{trail}</div>}
+          {editing && (
+            <div className="mt-6 flex gap-5">
+              <form action={closeGoal.bind(null, "DROPPED")}><button className="btn-link">{T.goal.drop}</button></form>
+            </div>
+          )}
+          </>
+        )}
+      </section>
 
-      {/* 分页：我的局 / 饭友 / 日志 */}
-      <nav className="mb-6 flex gap-2" aria-label="我的">
-        {TABS.map(([key, label]) => (
+      <nav className="mb-6 flex gap-6 border-b border-line text-[15px] lg:gap-8" aria-label={T.mine}>
+        {TABS.map((key) => (
           <Link
             key={key}
             href={key === "meetups" ? "/me" : `/me?tab=${key}`}
+            scroll={false}
             aria-current={tab === key ? "page" : undefined}
-            className={`rounded-full px-4 py-2 text-[15px] ${tab === key ? "bg-sesame font-bold text-ink" : "text-muted hover:text-ink"}`}
+            className={`-mb-px border-b-2 pb-2.5 pt-1.5 ${tab === key ? "border-ink font-bold text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
-            {label}
-            {key === "friends" && friendIds.length > 0 && (
-              <span className="ml-1 text-xs text-muted">
-                {friendIds.length}
-              </span>
-            )}
+            {T.tabs[key]}
           </Link>
         ))}
       </nav>
 
-      {tab === "friends" && <FriendsPanel user={user} />}
-
       {tab === "meetups" && (
-        <div id="activity" className="scroll-mt-24">
-          {invited.length > 0 && (
-            <Section title="邀请你的局">
-              <div className="space-y-3">
-                {invited.map((m) => (
-                  <MeetupListItem key={m.id} m={toItem(m, "邀请")} />
-                ))}
-              </div>
-            </Section>
+        <div className="space-y-10">
+          {absences.total >= ABSENCE_LIMIT && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{T.absence.limited(absences.total)}</p>}
+          {toWrite && (
+            <p className="flex flex-wrap items-center gap-x-5 gap-y-3 panel px-5 py-4 sm:px-7 text-[15px]">
+              <span className="min-w-0 flex-1 basis-60">{T.howWas(toWrite.title)}</span>
+              <Link href={`/me?tab=log#log-${toWrite.id}`} className="btn-ghost shrink-0">{T.write}</Link>
+            </p>
           )}
-          <Section title="我参加的局">
-            {mine.length ? (
-              <div className="space-y-3">
-                {mine.map((m) => (
-                  <MeetupListItem
-                    key={m.id}
-                    m={toItem(m, m.hostId === user.id ? "我发起" : undefined)}
-                  />
-                ))}
-              </div>
+          {invited.length > 0 && (
+            <section>
+              <h2 className="mb-4 text-[17px] font-bold">{T.invited}</h2>
+              {cards(invited)}
+            </section>
+          )}
+          <section>
+            {invited.length > 0 && <h2 className="mb-4 text-[17px] font-bold">{T.upcoming}</h2>}
+            {upcoming.length ? (
+              cards(upcoming)
             ) : (
-              <Empty>
-                还没有参加的局。去
-                <Link href="/meetups" className="text-chili underline">
-                  首页
-                </Link>
-                看看，或者
-                <Link href="/meetups/new" className="text-chili underline">
-                  发起一个
-                </Link>
-                。
-              </Empty>
+              <p className="panel px-5 py-10 text-[15px] text-muted sm:px-7">
+                {T.noUpcoming}
+                <Link href="/meetups" className="text-chili underline underline-offset-4">{T.browse}</Link>
+                {T.or}
+                <Link href="/meetups/new" className="text-chili underline underline-offset-4">{T.postOne}</Link>
+                {T.period}
+              </p>
             )}
-          </Section>
+          </section>
         </div>
       )}
 
       {tab === "log" && (
         <>
-          {/* F11 饭局日志 */}
-          <Section title="饭局日志">
-            {ended.length ? (
-              <ol className="relative space-y-3 border-l-2 border-line pl-4">
-                {ended.map((m) => (
-                  <li key={m.id} className="relative">
-                    <span className="absolute -left-[23px] top-4 size-3 rounded-full bg-chili" />
-                    <Link href={`/meetups/${m.id}`} className="card block">
-                      <p className="text-xs text-muted">
-                        {formatDate(m.startsAt!)} · {m.area}
-                      </p>
-                      <p className="font-semibold">
-                        {m.restaurant}
-                        {m.cuisine ? ` · ${m.cuisine}` : ""}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {m.members
-                          .filter((x) => x.userId !== user.id)
-                          .map((x) => {
-                            const c = myChoice.get(`${m.id}:${x.userId}`);
-                            return (
-                              <span
-                                key={x.id}
-                                className={`chip ${c === "AGAIN" ? "bg-emerald-100 text-emerald-900" : ""}`}
-                              >
-                                {x.user.nickname}
-                                {c ? ` · ${RATING_LABEL[c]}` : " · 未选"}
-                              </span>
-                            );
-                          })}
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <Empty>
-                吃完第一顿饭，这里会自动记下日期、餐厅和同桌的人。只有你自己看得到。
-              </Empty>
-            )}
-          </Section>
-
-          {/* F9 缺席记录与申诉 */}
-          <Section title="缺席记录">
-            {absences.total === 0 ? (
-              <p className="text-sm text-muted">没有缺席记录，继续保持。</p>
-            ) : (
-              <div className="space-y-2">
-                {absences.total >= ABSENCE_LIMIT && (
-                  <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-                    缺席 {absences.total}{" "}
-                    次，暂时不能报名陌生人饭局和系统凑局；饭友邀请不受影响。
-                  </p>
-                )}
+          <History
+            lang={lang}
+            showRecord={user.showRecord}
+            activeGoal={goal}
+            closed={goals.flatMap((g) => (g.closedAt ? [{ id: g.id, title: g.title, status: g.status, closedAt: g.closedAt }] : []))}
+            meetups={ended.map((m) => {
+              const me = mine(m);
+              return {
+                id: m.id, title: m.title, category: m.category, place: m.restaurant, at: m.startsAt!, takeaway: me.takeaway,
+                goal: me.goalId && goalTitle.has(me.goalId) ? { id: me.goalId, title: goalTitle.get(me.goalId)! } : null,
+                pending: !rated.has(m.id),
+                people: m.members.filter((x) => x.userId !== user.id).map((x) => ({ id: x.userId, nickname: x.user.nickname, avatarUrl: x.user.avatarUrl, mutual: friends.has(x.userId) })),
+              };
+            })}
+          />
+          {/* F9 缺席记录与申诉：没有就不显示 */}
+          {absences.total > 0 && (
+            <section className="panel mt-8 p-5 sm:p-7">
+              <h2 className="mb-3 text-[17px] font-bold">{T.absence.title}</h2>
+              <div className="space-y-3 text-[15px]">
+                {absences.total >= ABSENCE_LIMIT && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{T.absence.limited(absences.total)}</p>}
                 {absences.noShows.map((a) => (
-                  <div key={a.reportIds[0]} className="card text-sm">
-                    <p>
-                      {a.meetup?.startsAt ? formatDate(a.meetup.startsAt) : ""}{" "}
-                      {a.meetup?.restaurant}：{a.count} 位同桌举报你没到
-                    </p>
+                  <div key={a.reportIds[0]}>
+                    <p>{T.absence.noShow(a.meetup?.startsAt ? formatDay(a.meetup.startsAt, lang) : "", a.meetup?.restaurant ?? "", a.count)}</p>
                     {a.appealed ? (
-                      <p className="mt-1 text-xs text-muted">
-                        已申诉，等待人工审核
-                      </p>
+                      <p className="mt-1 text-sm text-muted">{T.absence.appealed}</p>
                     ) : (
-                      <form action={appealAbsence} className="mt-2 flex gap-2">
-                        {a.reportIds.map((id) => (
-                          <input
-                            key={id}
-                            type="hidden"
-                            name="reportId"
-                            value={id}
-                          />
-                        ))}
-                        <input
-                          name="note"
-                          placeholder="说明情况，例如我其实到了"
-                          className="field text-xs"
-                        />
-                        <button className="btn-ghost shrink-0 text-xs">
-                          申诉
-                        </button>
+                      <form action={appealAbsence} className="mt-2 flex max-w-[560px] gap-2">
+                        {a.reportIds.map((id) => <input key={id} type="hidden" name="reportId" value={id} />)}
+                        <input name="note" placeholder={T.absence.reason} aria-label={T.absence.reason} className="field text-sm" />
+                        <button className="btn-ghost shrink-0">{T.absence.appeal}</button>
                       </form>
                     )}
                   </div>
                 ))}
-                {absences.lateCancels.map((a) => (
-                  <div key={a.meetup.id} className="card text-sm">
-                    {formatDate(a.cancelledAt)} 在开饭前 24 小时内退出了「
-                    {a.meetup.title}」
-                  </div>
-                ))}
+                {absences.lateCancels.map((a) => <p key={a.meetup.id}>{T.absence.late(formatDay(a.cancelledAt, lang), a.meetup.title)}</p>)}
               </div>
-            )}
-          </Section>
+            </section>
+          )}
         </>
       )}
 
-      {isAdmin(user) && (
-        <Link href="/admin" className="btn-ghost mt-8 w-full">
-          管理后台
-        </Link>
-      )}
-      <div className="mt-8 flex items-center justify-between lg:hidden">
-        <span className="text-sm text-muted">{t(lang).language}</span>
-        <Suspense>
-          <LangSwitch lang={lang} label={t(lang).language} />
-        </Suspense>
-      </div>
-      <form action={logout} className="mt-10 text-center">
-        <button className="btn-link">退出登录</button>
-      </form>
+      {tab === "friends" && <FriendsPanel user={user} />}
+
+      <footer className="mt-16 flex flex-wrap items-center gap-x-6 gap-y-4">
+        <span className="lg:hidden">
+          <Suspense><LangSwitch lang={lang} label={t(lang).language} /></Suspense>
+        </span>
+        {isAdmin(user) && <Link href="/admin" className="btn-link">{T.admin}</Link>}
+        <form action={logout} className="ml-auto lg:ml-0"><button className="btn-link">{T.logout}</button></form>
+      </footer>
     </div>
   );
 }

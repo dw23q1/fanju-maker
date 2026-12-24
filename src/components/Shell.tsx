@@ -76,7 +76,7 @@ export function Container({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const wide = pathname === "/meetups";
   const detail = /^\/meetups\/(?!new)[^/]+$/.test(pathname);
-  return <div className={wide ? "w-full" : detail ? "mx-auto w-full max-w-[1120px]" : pathname === "/profile" ? "mx-auto w-full max-w-4xl" : "mx-auto w-full max-w-3xl"}>{children}</div>;
+  return <div className={wide ? "w-full" : detail ? "mx-auto w-full max-w-[1120px]" : pathname === "/profile" ? "mx-auto w-full max-w-4xl" : pathname === "/me" || pathname === "/friends" || pathname.startsWith("/u/") ? "mx-auto w-full max-w-[960px]" : "mx-auto w-full max-w-3xl"}>{children}</div>;
 }
 
 /** 左下角的中文 / EN 切换：只切界面文字和对应的广场。 */

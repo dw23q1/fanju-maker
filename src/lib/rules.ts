@@ -58,7 +58,7 @@ export function isLateCancel(departure: Date | null, cancelledAt: Date, wasForme
 
 type Rating = { raterId: string; rateeId: string; value: string };
 
-/** 双方都选“想再见”才成为饭友（F7）。返回与 me 互选的用户 id。 */
+/** 双方都选“想再见”才成为搭子（F7）。返回与 me 互选的用户 id。 */
 export function mutualAgain(me: string, ratings: Rating[]): Set<string> {
   const iLike = new Set(ratings.filter((r) => r.raterId === me && r.value === "AGAIN").map((r) => r.rateeId));
   const likeMe = new Set(ratings.filter((r) => r.rateeId === me && r.value === "AGAIN").map((r) => r.raterId));

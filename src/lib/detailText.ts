@@ -60,7 +60,7 @@ export const DETAIL = {
     inviteHint: "发到微信群或私聊。收到链接的人不用注册就能投票选时间，想报名再登录。",
     together: "一起的人",
     meetAgain: "下次还想见到谁？",
-    meetAgainHint: "只有你自己知道你选了什么。双方都选“想再见”才会互相出现在饭友列表；选“不想再见”以后不会再同桌。",
+    meetAgainHint: "只有你自己知道你选了什么。双方都选“想再见”才会互相出现在搭子列表；选“不想再见”以后不会再同桌。",
     update: "更新选择",
     submit: "提交",
     board: "留言板",
@@ -71,7 +71,7 @@ export const DETAIL = {
     again: "和这些人再约一次",
     cancel: "取消这个局",
     sep: "、",
-    friend: "饭友",
+    friend: "搭子",
   },
   en: {
     online: "Online",
