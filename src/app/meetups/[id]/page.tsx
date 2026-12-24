@@ -117,12 +117,12 @@ export default async function MeetupPage({
     <div className="pt-1">
       <Notice params={sp} lang={lang} />
       {/* 电脑版左图右文（参考小红书笔记页），手机版上下排 */}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-6">
         <div className="lg:sticky lg:top-24 lg:self-start">
           <div className="flex aspect-[4/3] w-full flex-col justify-between rounded-3xl p-6 sm:aspect-[4/5] sm:p-10 lg:aspect-auto lg:h-[min(calc(100dvh-140px),760px)]"
             style={{ background: m.coverAt ? `linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,0) 25%, rgba(0,0,0,0) 50%, rgba(0,0,0,.6) 100%), center / cover no-repeat url("/api/cover/${m.id}?v=${m.coverAt.getTime()}"), ${cat.tint}` : cat.tint }}
           >
-            <div className={`flex items-center justify-between text-sm font-medium ${m.coverAt ? "text-white" : "text-[#3a3836]"}`}>
+            <div className={`flex items-center justify-between text-sm font-medium ${m.coverAt ? "text-white" : "text-[#3a3a3c]"}`}>
               <span>{cat[lang]}</span>
               {m.isOnline && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink">{T.online}</span>}
             </div>
@@ -130,7 +130,7 @@ export default async function MeetupPage({
           </div>
         </div>
 
-        <div className="min-w-0 pb-24 lg:pb-0">
+        <div className="min-w-0 pb-24 lg:self-start lg:rounded-3xl lg:border lg:border-line lg:bg-paper lg:p-7">
           <div className="flex items-center gap-3">
             <Avatar name={face(m.host).name} url={face(m.host).url} size={40} />
             <div className="min-w-0">
@@ -167,7 +167,7 @@ export default async function MeetupPage({
             </li>
           </ul>
 
-          {m.note && <p className="mt-6 whitespace-pre-line text-[15px] leading-relaxed text-[#3a3836]">{m.note}</p>}
+          {m.note && <p className="mt-6 whitespace-pre-line text-[15px] leading-relaxed text-[#3a3a3c]">{m.note}</p>}
           {(m.theme || (m.category === "FOOD" && m.cuisine) || !m.isPublic) && (
             <p className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-sm text-chili">
               {m.theme && <span>#{m.theme}</span>}
@@ -184,7 +184,7 @@ export default async function MeetupPage({
                 {members.map((x) => (
                   <li key={x.id} className="relative flex flex-col items-center gap-1.5 text-center">
                     <Avatar name={face(x.user).name} url={face(x.user).url} size={48} />
-                    <span className="w-full truncate text-xs text-[#3a3836]">{x.userId === m.hostId ? `${x.user.nickname}${T.hostTag}` : x.user.nickname}</span>
+                    <span className="w-full truncate text-xs text-[#3a3a3c]">{x.userId === m.hostId ? `${x.user.nickname}${T.hostTag}` : x.user.nickname}</span>
                     {isHost && recruiting && x.userId !== m.hostId && (
                       <form action={removeMember.bind(null, id, x.userId)} className="absolute -top-1 right-1">
                         <button aria-label={`${T.remove} ${x.user.nickname}`} title={T.remove} className="grid size-5 place-items-center rounded-full bg-ink/70 text-[11px] leading-none text-white hover:bg-ink">×</button>

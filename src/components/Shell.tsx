@@ -19,7 +19,7 @@ export function SideNav({ labels }: { labels: Labels }) {
     { href: "/me", label: labels.me, icon: "user" as const },
   ];
   return (
-    <nav aria-label={labels.mainNav} className="flex flex-col gap-3">
+    <nav aria-label={labels.mainNav} className="flex flex-col gap-2">
       {items.map((it) => {
         const active = isActive(pathname, it.href);
         return (
@@ -27,10 +27,10 @@ export function SideNav({ labels }: { labels: Labels }) {
             key={it.href}
             href={it.href}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-base ${active ? "bg-sesame font-bold text-ink" : "text-[#3a3836] hover:bg-sesame/60"}`}
+            className={`flex items-center gap-3.5 rounded-xl border px-4 py-2.5 text-base ${active ? "border-line bg-paper font-bold text-ink" : "border-transparent text-[#3a3a3c] hover:bg-sesame"}`}
           >
             {it.primary ? (
-              <span className="grid size-[30px] place-items-center rounded-[10px] bg-accent text-white">
+              <span className="grid size-[30px] place-items-center rounded-lg bg-accent text-white">
                 <Icon name={it.icon} size={18} stroke={2.4} />
               </span>
             ) : (
@@ -89,13 +89,13 @@ export function LangSwitch({ lang, label }: { lang: "zh" | "en"; label: string }
       name="lang"
       value={value}
       aria-pressed={lang === value}
-      className={`rounded-full px-3.5 py-1.5 ${lang === value ? "bg-white font-bold text-ink" : "text-muted hover:text-ink"}`}
+      className={`rounded-control-inner px-3.5 py-1.5 ${lang === value ? "bg-white font-bold text-ink" : "text-muted hover:text-ink"}`}
     >
       {text}
     </button>
   );
   return (
-    <form action={setLang} role="group" aria-label={label} className="inline-flex self-start rounded-full bg-sesame p-[3px] text-[13px]">
+    <form action={setLang} role="group" aria-label={label} className="inline-flex self-start rounded-control bg-sesame p-[3px] text-[13px]">
       <input type="hidden" name="back" value={back} />
       {btn("zh", "中文")}
       {btn("en", "EN")}

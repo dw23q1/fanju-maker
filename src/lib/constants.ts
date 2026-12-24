@@ -46,14 +46,14 @@ export type RatingValue = keyof typeof RATING_LABEL;
 
 // 活动分类：不只是吃饭，任何合法的组局都可以（2026-12 设计改版）
 export const CATEGORIES = [
-  { key: "FOOD", zh: "吃饭", en: "Food", tint: "#F4E9E2" },
+  { key: "FOOD", zh: "吃饭", en: "Food", tint: "#FAE5E0" },
   { key: "STUDY", zh: "学习", en: "Study", tint: "#E2EBF6" },
   { key: "SPORTS", zh: "运动", en: "Sports", tint: "#E2EFE8" },
-  { key: "OUTING", zh: "出去玩", en: "Outings", tint: "#F4EDD8" },
+  { key: "OUTING", zh: "出去玩", en: "Outings", tint: "#FBF1CC" },
   { key: "SHOWS", zh: "看展演出", en: "Shows", tint: "#E2EBF6" },
-  { key: "GAMES", zh: "桌游", en: "Board games", tint: "#F4EDD8" },
+  { key: "GAMES", zh: "桌游", en: "Board games", tint: "#FBF1CC" },
   { key: "TALK", zh: "分享会", en: "Talks", tint: "#E2EFE8" },
-  { key: "OTHER", zh: "其他", en: "Other", tint: "#F4E9E2" },
+  { key: "OTHER", zh: "其他", en: "Other", tint: "#FAE5E0" },
 ] as const;
 export type CategoryKey = (typeof CATEGORIES)[number]["key"];
 export const categoryOf = (key: string) => CATEGORIES.find((c) => c.key === key) ?? CATEGORIES[CATEGORIES.length - 1];
