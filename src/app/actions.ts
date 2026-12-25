@@ -29,6 +29,7 @@ import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { areaFromAddress } from "@/lib/places";
 import { cleanGoalTitle, cleanTakeaway, GOAL_TITLE_MAX, isStage } from "@/lib/goals";
+import { MAX_STEPS, planSteps } from "@/lib/plans";
 import { parseSlots, slotsFromForm } from "@/lib/slots";
 import { getLang } from "@/lib/i18n";
 import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
@@ -127,35 +128,79 @@ export async function saveProfile(formData: FormData) {
 
 /* ---------------- 目标、收获、局履历 ---------------- */
 
-/** 定目标或改目标：同一时间只有一个进行中的，有就改它，没有就新建。 */
-export async function saveGoal(formData: FormData) {
-  const user = await requireUser("/me");
-  const en = (await getLang()) === "en";
-  const active = await db.goal.findFirst({ where: { userId: user.id, status: "ACTIVE" }, orderBy: { createdAt: "desc" } });
-  const back = active ? "/me?goal=edit" : "/me";
+const activeGoal = (userId: string) =>
+  db.goal.findFirst({ where: { userId, status: "ACTIVE" }, orderBy: { createdAt: "desc" }, include: { steps: { orderBy: { createdAt: "asc" } } } });
+
+/** 从表单里读目标（状态、目标、给不给人看），没填全就带着提示回到 /me。 */
+async function readGoal(formData: FormData, back: string) {
   const stage = String(formData.get("stage") ?? "");
   const title = cleanGoalTitle(String(formData.get("title") ?? ""));
-  if (!isStage(stage) || !title) fail(back, en ? "Fill in where you are and your goal" : "状态和目标都要填");
-  const data = { stage, title, visible: formData.get("visible") === "on" };
-  if (active) await db.goal.update({ where: { id: active.id }, data });
-  else await db.goal.create({ data: { ...data, userId: user.id } });
-  redirect("/me?saved=1");
+  if (!isStage(stage) || !title) fail(back, (await getLang()) === "en" ? "Fill in where you are and your goal" : "状态和目标都要填");
+  return { stage, title, visible: formData.get("visible") === "on" };
 }
 
-/** 定下或修改现阶段这一步（一个目标同一时间只有一步没做完）。 */
-export async function saveStep(formData: FormData) {
+/** 引导最后一步：定下目标，把排好的步骤放到时间线上。已有目标但还没排过步骤时，只补步骤。 */
+export async function savePlan(formData: FormData) {
   const user = await requireUser("/me");
-  const title = String(formData.get("title") ?? "").trim().slice(0, GOAL_TITLE_MAX);
-  const goal = await db.goal.findFirst({ where: { userId: user.id, status: "ACTIVE" }, orderBy: { createdAt: "desc" }, include: { steps: { where: { doneAt: null } } } });
-  if (!goal || !title) redirect("/me");
-  if (goal.steps[0]) await db.goalStep.update({ where: { id: goal.steps[0].id }, data: { title } });
-  else await db.goalStep.create({ data: { goalId: goal.id, title } });
+  const data = await readGoal(formData, "/me");
+  const active = await activeGoal(user.id);
+  // 排过了（比如重复提交）就不再加一遍
+  if (active?.steps.length) redirect("/me");
+  const steps = planSteps(formData.getAll("step").map(String), Number(formData.get("current")) || 0);
+  const at = active?.createdAt ?? new Date();
+  // 步骤没有单独的顺序字段，按 createdAt 排，所以每步错开 1 毫秒。定目标之前就做完的，doneAt 等于目标的 createdAt
+  const create = steps.map((s, i) => ({ title: s.title, createdAt: new Date(at.getTime() + i), doneAt: s.done ? at : null }));
+  if (active) await db.goal.update({ where: { id: active.id }, data: { ...data, steps: { create } } });
+  else await db.goal.create({ data: { ...data, userId: user.id, createdAt: at, steps: { create } } });
   redirect("/me");
 }
 
-export async function finishStep(stepId: string) {
+/** 改已经定下的目标。 */
+export async function saveGoal(formData: FormData) {
   const user = await requireUser("/me");
-  await db.goalStep.updateMany({ where: { id: stepId, doneAt: null, goal: { userId: user.id } }, data: { doneAt: new Date() } });
+  const data = await readGoal(formData, "/me?goal=edit");
+  await db.goal.updateMany({ where: { userId: user.id, status: "ACTIVE" }, data });
+  redirect("/me?saved=1");
+}
+
+/** 在时间线上加一步：接下来要做的排在最后；when=before 表示定目标之前就做完了。 */
+export async function addStep(formData: FormData) {
+  const user = await requireUser("/me");
+  const title = String(formData.get("title") ?? "").trim().slice(0, GOAL_TITLE_MAX);
+  const goal = await activeGoal(user.id);
+  if (!goal || !title) redirect("/me");
+  const before = formData.get("when") === "before";
+  if (!before && goal.steps.filter((s) => !s.doneAt).length >= MAX_STEPS)
+    fail("/me", (await getLang()) === "en" ? `Up to ${MAX_STEPS} steps ahead. Finish or remove some first` : `没做的最多排 ${MAX_STEPS} 步，先做完或删掉几步`);
+  const createdAt = new Date(Math.max(Date.now(), ...goal.steps.map((s) => s.createdAt.getTime() + 1)));
+  await db.goalStep.create({ data: { goalId: goal.id, title, createdAt, doneAt: before ? goal.createdAt : null } });
+  redirect("/me");
+}
+
+/** 时间线上某一步的操作：改名、打勾、取消打勾、往前往后挪、删掉。只能动自己当前目标的步骤。 */
+export async function editStep(stepId: string, op: "rename" | "done" | "undo" | "up" | "down" | "delete", formData: FormData) {
+  const user = await requireUser("/me");
+  const steps = (await activeGoal(user.id))?.steps ?? [];
+  const step = steps.find((s) => s.id === stepId);
+  if (!step) redirect("/me");
+  const where = { id: step.id };
+  if (op === "rename") {
+    const title = String(formData.get("title") ?? "").trim().slice(0, GOAL_TITLE_MAX);
+    if (title) await db.goalStep.update({ where, data: { title } });
+  } else if (op === "done") {
+    if (!step.doneAt) await db.goalStep.update({ where, data: { doneAt: new Date() } });
+  } else if (op === "undo") await db.goalStep.update({ where, data: { doneAt: null } });
+  else if (op === "delete") await db.goalStep.delete({ where });
+  else if (op === "up" || op === "down") {
+    const open = steps.filter((s) => !s.doneAt);
+    const i = open.indexOf(step);
+    const other = i < 0 ? undefined : open[i + (op === "up" ? -1 : 1)];
+    if (other)
+      await db.$transaction([
+        db.goalStep.update({ where, data: { createdAt: other.createdAt } }),
+        db.goalStep.update({ where: { id: other.id }, data: { createdAt: step.createdAt } }),
+      ]);
+  }
   redirect("/me");
 }
 
