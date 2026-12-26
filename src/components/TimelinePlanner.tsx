@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { savePlan } from "@/app/actions";
-import { cleanGoalTitle, GOAL_TITLE_MAX, STAGES, stageLabel } from "@/lib/goals";
+import { cleanGoalTitle, GOAL_TITLE_MAX, STAGES } from "@/lib/goals";
 import { ME } from "@/lib/meText";
 import { MAX_STEPS, suggestGoals, suggestSteps } from "@/lib/plans";
 import { SubmitButton } from "./SubmitButton";
 import { TimelineRow } from "./TimelineRow";
 
 type Step = { id: number; title: string };
-type Past = { key: string; date: string; title: string; sub?: string };
+type Past = { key: string; title: string; sub: string };
 
 const OPTION = "rounded-xl border border-line bg-white px-4 py-3 text-left text-[15px] font-semibold transition hover:border-accent hover:bg-accent-soft";
 const ICON = "grid size-9 shrink-0 place-items-center rounded-full text-muted hover:bg-sesame hover:text-ink disabled:opacity-25";
@@ -122,14 +122,14 @@ export function TimelinePlanner({ lang, goal, past }: {
           </div>
           <div className="min-w-0 border-t border-line pt-7 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-1">
             <ol aria-label={ME[lang].goal.trail}>
-              {past.map((p) => <TimelineRow key={p.key} date={p.date} title={p.title} sub={p.sub} dot="past" lit />)}
+              {past.map((p) => <TimelineRow key={p.key} title={p.title} sub={p.sub} dot="past" lit />)}
               {stage
-                ? <TimelineRow date={T.now} title={stageLabel(stage, lang)[0].toUpperCase() + stageLabel(stage, lang).slice(1)} dot="now" />
-                : <TimelineRow date={T.now} title={T.gapNow} dot="open" />}
+                ? <TimelineRow title={T.stages[stage as keyof typeof T.stages]} sub={T.now} dot="now" />
+                : <TimelineRow title={T.gapNow} dot="open" />}
               {ask === 2
                 ? steps.map((s) => <TimelineRow key={s.id} title={s.title} dot="next" />)
                 : <TimelineRow title={T.gapSteps} dot="open" />}
-              {title && ask > 0 ? <TimelineRow date={T.goal} title={title} dot="goal" last /> : <TimelineRow date={T.goal} title={T.gapGoal} dot="open" last />}
+              {title && ask > 0 ? <TimelineRow title={title} sub={T.goal} dot="goal" last /> : <TimelineRow title={T.gapGoal} dot="open" last />}
             </ol>
           </div>
         </div>
@@ -142,7 +142,7 @@ export function TimelinePlanner({ lang, goal, past }: {
             {steps.map((s, i) => (
               <TimelineRow
                 key={s.id}
-                date={i < current ? T.done : i === current ? T.now : T.later}
+                sub={i === current ? T.now : undefined}
                 dot={i < current ? "done" : i === current ? "now" : "next"}
                 lit={i < current}
                 title={
@@ -161,7 +161,7 @@ export function TimelinePlanner({ lang, goal, past }: {
             {steps.length < MAX_STEPS && (
               <TimelineRow dot="open" title={<button type="button" className="font-semibold text-chili hover:underline" onClick={add}>{T.add}</button>} />
             )}
-            <TimelineRow date={T.goal} title={title} dot="goal" last />
+            <TimelineRow title={title} sub={T.goal} dot="goal" last />
           </ol>
           <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-4">
             <SubmitButton className="btn px-6" pendingText={T.saving}>{T.save}</SubmitButton>

@@ -70,30 +70,29 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   // 时间线上过去的点：加入、参加过的局、做完的步骤、搞定的目标、定下现在的目标；next 是约好还没开始的局
   const day = (d: Date) => formatDay(d, lang, now);
   const G = T.goal;
-  const stopOf = (m: (typeof all)[number], done: boolean): TrailStop => {
-    const others = m.members.filter((x) => x.userId !== user.id).map((x) => x.user.nickname ?? T.noName);
-    const people = others.length ? G.withPeople(others.slice(0, 2).join(lang === "en" ? ", " : "、"), others.length) : null;
-    const counted = done && !!mine(m).goalId;
-    return {
-      id: m.id, title: m.title, at: m.startsAt!, date: day(m.startsAt!), href: `/meetups/${m.id}`,
-      dot: !done ? "next" : counted ? "done" : "past",
-      sub: [done ? (counted ? G.counted : null) : G.booked, m.restaurant, people].filter(Boolean).join(lang === "en" ? ", " : "，"),
-      note: (done && mine(m).takeaway) || undefined,
-    };
-  };
+  const comma = lang === "en" ? ", " : "，";
+  const stopOf = (m: (typeof all)[number], done: boolean): TrailStop => ({
+    id: m.id, title: m.title, at: m.startsAt!, href: `/meetups/${m.id}`,
+    sub: [day(m.startsAt!), m.restaurant].filter(Boolean).join(comma),
+    dot: !done ? "next" : mine(m).goalId ? "done" : "past",
+  });
   const past: TrailStop[] = [
-    { id: "joined", title: G.joined, at: user.createdAt, date: day(user.createdAt), dot: "past" },
+    { id: "joined", title: G.joined, sub: day(user.createdAt), at: user.createdAt, dot: "past" },
     ...ended.filter((m) => m.startsAt).map((m) => stopOf(m, true)),
   ];
   for (const g of goals) {
     const current = g === goal;
-    if (current) past.push({ id: g.id, title: G.set, sub: G.setSub(g.title), at: g.createdAt, date: day(g.createdAt), dot: "done" });
-    if (g.status === "DONE" && g.closedAt) past.push({ id: g.id, title: g.title, sub: G.reached, at: g.closedAt, date: day(g.closedAt), dot: "done" });
+    if (current) past.push({ id: g.id, title: G.set, sub: day(g.createdAt), at: g.createdAt, dot: "done" });
+    if (g.status === "DONE" && g.closedAt) past.push({ id: g.id, title: G.reached(g.title), sub: day(g.closedAt), at: g.closedAt, dot: "done" });
     for (const s of g.steps) {
       if (!s.doneAt) continue;
       // 定目标之前就做完的不知道是哪天，只写“之前”，排在定下目标的前面
       const before = s.doneAt <= g.createdAt;
-      past.push({ id: s.id, title: s.title, sub: before ? undefined : G.stepDone, at: before ? new Date(g.createdAt.getTime() - 1) : s.doneAt, date: before ? G.before : day(s.doneAt), dot: "done", step: current ? s : undefined });
+      past.push({
+        id: s.id, title: s.title, dot: "done", step: current ? s : undefined,
+        sub: [before ? G.before : day(s.doneAt), s.subtitle].filter(Boolean).join(comma),
+        at: before ? new Date(g.createdAt.getTime() - 1) : s.doneAt,
+      });
     }
   }
   const next = upcoming.filter((m) => m.startsAt && m.startsAt > now && phase(m) !== "FAILED").map((m) => stopOf(m, false));
@@ -136,7 +135,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
             key={goal?.id ?? "new"}
             lang={lang}
             goal={goal ? { stage: goal.stage, title: goal.title, visible: goal.visible } : undefined}
-            past={splitPast(past).recent.slice(-3).map((p) => ({ key: p.id, date: p.date, title: p.title, sub: p.sub }))}
+            past={splitPast(past).recent.slice(-3).map((p) => ({ key: p.id, title: p.title, sub: p.sub }))}
           />
         ) : editing ? (
           <>
@@ -144,7 +143,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
             <form action={closeGoal.bind(null, "DROPPED")} className="mt-6"><button className="btn-link">{T.goal.drop}</button></form>
           </>
         ) : (
-          <GoalCard goal={goal} past={past} next={next} lang={lang} now={now} />
+          <GoalCard goal={goal} past={past} next={next} lang={lang} />
         )}
       </section>
 

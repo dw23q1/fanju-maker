@@ -28,7 +28,7 @@ import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
 import { parseLocal, upcomingSlots } from "@/lib/time";
 import { sendLoginEmail } from "@/lib/email";
 import { areaFromAddress } from "@/lib/places";
-import { cleanGoalTitle, cleanTakeaway, GOAL_TITLE_MAX, isStage } from "@/lib/goals";
+import { cleanGoalTitle, cleanTakeaway, GOAL_TITLE_MAX, isStage, STEP_SUB_MAX } from "@/lib/goals";
 import { MAX_STEPS, planSteps } from "@/lib/plans";
 import { parseSlots, slotsFromForm } from "@/lib/slots";
 import { getLang } from "@/lib/i18n";
@@ -186,7 +186,8 @@ export async function editStep(stepId: string, op: "rename" | "done" | "undo" | 
   const where = { id: step.id };
   if (op === "rename") {
     const title = String(formData.get("title") ?? "").trim().slice(0, GOAL_TITLE_MAX);
-    if (title) await db.goalStep.update({ where, data: { title } });
+    const subtitle = String(formData.get("subtitle") ?? "").trim().slice(0, STEP_SUB_MAX) || null;
+    if (title) await db.goalStep.update({ where, data: { title, subtitle } });
   } else if (op === "done") {
     if (!step.doneAt) await db.goalStep.update({ where, data: { doneAt: new Date() } });
   } else if (op === "undo") await db.goalStep.update({ where, data: { doneAt: null } });

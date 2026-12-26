@@ -12,26 +12,38 @@ const DOTS: Record<DotKind, string> = {
   goal: "border-[3px] border-ink bg-white",
 };
 
-/** 履历式时间线的一行：左边日期，中间一根线一个点，右边写做了什么。引导里的预览和“我”页的时间线共用。 */
-export function TimelineRow({ date, title, sub, dot, lit, last, children }: {
-  date?: string;
+/** 时间线的一条：一个点，一行标题，一行子标题，没有别的。引导里的预览和“我”页的时间线共用。 */
+export function TimelineRow({ title, sub, dot, lit, last, edit, children }: {
   title: ReactNode;
   sub?: ReactNode;
   dot: DotKind;
   /** 往下的线是不是已经走过的 */
   lit?: boolean;
   last?: boolean;
+  /** 有编辑内容时，整条可以点开 */
+  edit?: { label: string; form: ReactNode };
   children?: ReactNode;
 }) {
-  const strong = dot === "now" || dot === "goal";
+  const text = (
+    <>
+      <div className={`break-words text-base leading-6 ${dot === "open" ? "text-muted" : "font-semibold"}`}>{title}</div>
+      {sub && <div className="break-words text-sm leading-5 text-muted">{sub}</div>}
+    </>
+  );
   return (
-    <li className="relative grid grid-cols-[74px_16px_minmax(0,1fr)] gap-x-3 pb-6 last:pb-0 sm:grid-cols-[84px_16px_minmax(0,1fr)] sm:gap-x-4">
-      {!last && <span aria-hidden="true" className={`absolute bottom-[-12px] left-[93px] top-3 w-0.5 sm:left-[107px] ${lit ? "bg-accent" : "bg-line"}`} />}
-      <span className={`whitespace-nowrap text-right text-[13px] leading-6 ${strong ? "font-bold text-ink" : "text-muted"}`}>{date}</span>
+    <li className="relative grid grid-cols-[16px_minmax(0,1fr)] gap-x-4 pb-6 last:pb-0">
+      {!last && <span aria-hidden="true" className={`absolute bottom-[-12px] left-[7px] top-3 w-0.5 ${lit ? "bg-accent" : "bg-line"}`} />}
       <span aria-hidden="true" className="relative grid h-6 place-items-center"><span className={`size-3.5 rounded-full ${DOTS[dot]}`} /></span>
       <div className="min-w-0">
-        <div className={`break-words leading-6 ${dot === "open" ? "text-muted" : strong ? "text-[17px] font-bold" : "text-[15px] font-semibold"}`}>{title}</div>
-        {sub && <div className="text-[13px] leading-5 text-muted">{sub}</div>}
+        {edit ? (
+          <details className="group/edit">
+            <summary className="flex cursor-pointer list-none items-start gap-3 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1">{text}</span>
+              <span className="shrink-0 text-sm leading-6 text-muted group-hover/edit:text-ink group-hover/edit:underline">{edit.label}</span>
+            </summary>
+            {edit.form}
+          </details>
+        ) : text}
         {children}
       </div>
     </li>

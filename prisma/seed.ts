@@ -130,9 +130,9 @@ async function main() {
   await db.goalStep.createMany({
     data: [
       { goalId: goal.id, title: "选出想投的 5 家公司", createdAt: at(-23 * 24 + 1), doneAt: at(-21 * 24) },
-      { goalId: goal.id, title: "改好英文简历", createdAt: at(-23 * 24 + 2), doneAt: at(-15 * 24) },
-      { goalId: goal.id, title: "交完三家网申", createdAt: at(-23 * 24 + 3) },
-      { goalId: goal.id, title: "练 3 次模拟面试", createdAt: at(-23 * 24 + 4) },
+      { goalId: goal.id, title: "改好英文简历", subtitle: "阿杰帮我看了两遍", createdAt: at(-23 * 24 + 2), doneAt: at(-15 * 24) },
+      { goalId: goal.id, title: "交完三家网申", subtitle: "Deloitte、KPMG、EY", createdAt: at(-23 * 24 + 3) },
+      { goalId: goal.id, title: "练 3 次模拟面试", subtitle: "两次行为面，一次 case", createdAt: at(-23 * 24 + 4) },
       { goalId: goal.id, title: "去面试", createdAt: at(-23 * 24 + 5) },
     ],
   });

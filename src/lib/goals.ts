@@ -16,6 +16,7 @@ export const isStage = (key: string) => STAGES.some((s) => s.key === key);
 export const stageLabel = (key: string, lang: Lang) => STAGES.find((s) => s.key === key)?.[lang] ?? "";
 
 export const GOAL_TITLE_MAX = 40;
+export const STEP_SUB_MAX = 60;
 export const TAKEAWAY_LINES = 3;
 const DAY = 86400000;
 
