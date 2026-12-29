@@ -6,7 +6,7 @@ The first version was a casual dining app. In a ten-person test it only worked a
 
 **Try it:** [fanju-maker.vercel.app/meetups?lang=en](https://fanju-maker.vercel.app/meetups?lang=en) (you can look around without an account)
 
-The site is new. When there are few real plans, it shows made-up ones in a separate section, each labelled "Example". Pages are in English and Chinese; the privacy and admin pages are still Chinese only. The repository is called `fanju-maker` because the first version was a dinner planner ("fanju" is a meal with friends).
+The site is new. When there are few real plans, it shows made-up ones in a separate section, each labelled "Example". Pages are in English and Chinese; the admin page is still Chinese only. The repository is called `fanju-maker` because the first version was a dinner planner ("fanju" is a meal with friends).
 
 ## How it works
 
@@ -19,6 +19,7 @@ The site is new. When there are few real plans, it shows made-up ones in a separ
 
 - **Two people are linked only if both choose "Again".** One-sided answers are never shown.
 - **"Not again" and blocking work both ways.** Neither person sees plans the other has joined.
+- **You can delete your account yourself.** Your details are wiped straight away. Plans you went to stay in other people's history under a deleted name.
 - **No-shows count.** Leaving after a plan has closed, or being reported absent, goes on your record. You can appeal.
 - **The main number is pairs who both choose "Again".** The admin page also shows where new users stop between signing up and that point. The same funnel is written in SQL in [`docs/sql`](docs/sql).
 
@@ -52,6 +53,8 @@ npm run build
 | `src/app/meetups` | Home feed, plan page, voting, new plan form |
 | `src/app/i/[token]` | Invite link and voting without an account |
 | `src/app/admin` | Metrics, reports and appeals |
+| `src/app/rules`, `privacy`, `feedback`, `account` | Community rules, privacy policy, feedback form, account deletion |
+| `src/app/api/og` | Preview image for shared links |
 | `src/app/me` | Your goal, timeline, past plans and friends |
 | `src/app/u/[id]` | What people who have met you can see |
 | `src/lib/goals.ts` | Goal, timeline and notes rules |
@@ -78,7 +81,7 @@ The live site runs on Vercel with a Neon database.
 
 ## Not done yet
 
-- English versions of the privacy and admin pages
+- English version of the admin page
 - Distance search (plans show an area instead)
 - Account bans after a confirmed harassment report; today the two people are only blocked from each other
 - Apple sign-in has not been tested with a real Apple developer account

@@ -80,7 +80,7 @@ export function Container({ children }: { children: React.ReactNode }) {
 }
 
 /** 左下角的中文 / EN 切换：只切界面文字和对应的广场。 */
-export function LangSwitch({ lang, label }: { lang: "zh" | "en"; label: string }) {
+export function LangSwitch({ lang, label, center = false }: { lang: "zh" | "en"; label: string; center?: boolean }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const back = `${pathname}${search ? `?${search}` : ""}`;
@@ -95,7 +95,7 @@ export function LangSwitch({ lang, label }: { lang: "zh" | "en"; label: string }
     </button>
   );
   return (
-    <form action={setLang} role="group" aria-label={label} className="inline-flex self-start rounded-control bg-sesame p-[3px] text-[13px]">
+    <form action={setLang} role="group" aria-label={label} className={`inline-flex ${center ? "self-center" : "self-start"} rounded-control bg-sesame p-[3px] text-[13px]`}>
       <input type="hidden" name="back" value={back} />
       {btn("zh", "中文")}
       {btn("en", "EN")}

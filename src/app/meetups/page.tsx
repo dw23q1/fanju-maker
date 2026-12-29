@@ -106,7 +106,7 @@ export default async function MeetupsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div>
-      <Notice params={params} />
+      <Notice params={params} lang={lang} />
       {user && !isProfileComplete(user) && (
         <p className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 panel px-4 py-3 text-sm">
           {L.completeProfile}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { addRestaurant, resolveReport, toggleRestaurant } from "./actions";
+import { FeedbackList } from "@/components/FeedbackList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Empty, Notice, Section } from "@/components/ui";
 import { PilotPanel } from "@/components/PilotPanel";
@@ -137,6 +138,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <p className="text-xs text-muted">骚扰类举报成立后，请人工决定是否删除账号；目前系统只自动拉黑双方。</p>
         </div>
       </Section>
+
+      <FeedbackList />
 
       <Section title="系统凑局用的餐厅">
         <div id="restaurants" className="space-y-2">

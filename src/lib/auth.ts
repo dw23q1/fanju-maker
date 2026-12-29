@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { db } from "./db";
+import { getLang } from "./i18n";
 import { isProfileComplete } from "./profile";
 
 const COOKIE = "fj_session";
@@ -16,6 +17,7 @@ export async function createSession(userId: string) {
   const token = randomToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
   await db.session.create({ data: { id: hash(token), userId, expiresAt } });
+  await db.user.update({ where: { id: userId }, data: { lang: await getLang() } });
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

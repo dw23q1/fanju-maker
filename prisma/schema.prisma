@@ -39,6 +39,8 @@ model User {
 
   prefSlots   String?
   emailNotify Boolean @default(true) // 接收成局、定时间等邮件通知
+  lang        String? // 上次用的界面语言 zh | en，邮件用这个语言写
+  deletedAt   DateTime? // 已注销：个人信息已清空，只留空壳让别人的局履历还对得上
   showRecord  Boolean @default(false) // 同局的人能不能在我的资料页看到局履历的数字（内容永远只有自己能看）
 
   goals             Goal[]
@@ -57,6 +59,7 @@ model User {
   invites           MeetupInvite[]
   notifications     Notification[]  @relation("recipient")
   notificationsSent Notification[]  @relation("actor")
+  feedback          Feedback[]
 }
 
 // 目标卡：现在的状态 + 想做成的事。同一时间只有一个进行中的目标
@@ -284,6 +287,19 @@ model Restaurant {
   budgetMax Int
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+}
+
+// 反馈：不登录也能提（登录不了的人最需要这个）
+model Feedback {
+  id        String    @id @default(cuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String
+  contact   String?
+  createdAt DateTime  @default(now())
+  doneAt    DateTime?
+
+  @@index([createdAt])
 }
 
 // 站内通知（右上角铃铛）。只记和你有关、需要你知道的事，不记点赞之类的噪音

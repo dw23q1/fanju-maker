@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { after } from "next/server";
+import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -49,12 +50,12 @@ const TEXT: Record<Lang, Record<string, (names: string, n: number) => string>> =
     ENDED: () => "局结束了，选一下下次还想见到谁",
   },
   en: {
-    JOINED: (names, n) => (n > 2 ? `${names} and ${n - 2} others joined your activity` : `${names} joined your activity`),
+    JOINED: (names, n) => (n > 2 ? `${names} and ${n - 2} ${n === 3 ? "other" : "others"} joined your plan` : `${names} joined your plan`),
     INVITED: (names) => `${names} invited you`,
     FORMED: (names, n) => (n ? `${names} closed signups. See who's going` : "Signups closed. See who's going"),
     TIME: (names) => `${names} set the time`,
     VOTE: (names) => `${names} started a time poll`,
-    CANCELLED: (names) => `${names} cancelled this activity`,
+    CANCELLED: (names) => `${names} cancelled this plan`,
     ENDED: () => "It's over. Who would you like to meet again?",
   },
 };
@@ -87,7 +88,7 @@ export default async function NotificationsPage() {
                 <Link href={it.meetupId ? `/meetups/${it.meetupId}` : "#"} className="-mx-3 flex items-center gap-3.5 rounded-2xl px-3 py-4 hover:bg-sesame/60">
                   <span className="relative shrink-0">
                     {system ? (
-                      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-lg font-black text-accent">局</span>
+                      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-accent"><Icon name="bell" /></span>
                     ) : (
                       <span className="flex">
                         {it.actors.slice(0, 2).map((a, i) => (
@@ -101,7 +102,7 @@ export default async function NotificationsPage() {
                   <span className="min-w-0 flex-1">
                     <span className={`block text-[15px] ${it.unread ? "font-bold text-ink" : "text-[#3a3a3c]"}`}>{text}</span>
                     <span className="mt-0.5 block truncate text-sm text-muted">
-                      {it.title ? `「${it.title}」 ` : ""}
+                      {it.title ? (lang === "en" ? `“${it.title}” ` : `「${it.title}」 `) : ""}
                       {ago(it.at, lang)}
                     </span>
                   </span>
@@ -113,7 +114,7 @@ export default async function NotificationsPage() {
         </ul>
       ) : (
         <p className="panel px-5 py-16 text-center text-sm text-muted">
-          {lang === "en" ? "Nothing yet. When someone joins your activity or invites you, it shows up here." : "还没有通知。有人加入你的局、邀请你，或者局有变化时，会出现在这里。"}
+          {lang === "en" ? "Nothing yet. When someone joins your plan or invites you, it shows up here." : "还没有通知。有人加入你的局、邀请你，或者局有变化时，会出现在这里。"}
         </p>
       )}
     </div>

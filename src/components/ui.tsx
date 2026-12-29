@@ -1,3 +1,4 @@
+import { errorText } from "@/lib/errors";
 import { avatarColor } from "@/lib/profile";
 
 export function Avatar({
@@ -56,13 +57,15 @@ export function Notice({
         "已提交。只有双方都选“想再见”才会成为搭子，单方面的选择对方永远不知道",
       ],
       ["reported", "已收到，我们会人工处理"],
-      ["blocked", "已拉黑，你们以后不会被排进同一个饭局"],
+      ["blocked", "已拉黑，你们以后不会在同一个局里"],
       ["voted", "投票已保存"],
-      ["picked", "时间已定，成员打开饭局页就能看到"],
+      ["picked", "时间已定，已通知所有加入的人"],
       ["requested", "已报名。凑够 4 个人就会自动成局"],
       ["appealed", "申诉已提交，人工审核前这条记录仍会显示"],
       ["sent", "登录链接已发到你的邮箱，15 分钟内有效"],
       ["rerun", "已重新凑局"],
+      ["feedback", "收到了，谢谢你告诉我们"],
+      ["deleted", "账号已注销，你的资料已删除"],
     ] as const
   ).find(([k]) => params[k]);
   const EN: Record<string, string> = {
@@ -70,14 +73,20 @@ export function Notice({
     departed: "It's on. Everyone who joined has been notified",
     created: "Posted. Share the invite link with friends",
     voted: "Vote saved",
-    picked: "Time set",
+    picked: "Time set. Everyone who joined has been notified",
+    rated: "Saved. You become friends only if you both pick “again”. One-sided choices are never shown",
+    reported: "Got it. A person will look into this",
+    blocked: "Blocked. You won't be in the same plan again",
+    appealed: "Appeal sent. The record stays visible until a person reviews it",
+    feedback: "Got it. Thanks for telling us",
+    deleted: "Your account is closed and your details are deleted",
     sent: "Login link sent. It works for 15 minutes",
   };
   const okText = ok && (lang === "en" && EN[ok[0]] ? EN[ok[0]] : ok[1]);
   if (error)
     return (
       <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-        {error}
+        {errorText(error, lang)}
       </p>
     );
   if (ok)
