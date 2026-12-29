@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BottomNav, Container, LangSwitch, SideNav } from "@/components/Shell";
@@ -8,6 +9,7 @@ import { Wordmark } from "@/components/Logo";
 import { appUrl, devLoginEnabled, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n";
+import { inAppBrowser } from "@/lib/inApp";
 import { t } from "@/lib/lang";
 import { oauthEnabled } from "@/lib/oauth";
 import { BRAND } from "@/lib/share";
@@ -104,7 +106,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </div>
         <BottomNav labels={labels} />
-        {!user && <LoginModal lang={lang} google={oauth.google} apple={oauth.apple} dev={devLoginEnabled()} />}
+        {!user && <LoginModal lang={lang} inApp={inAppBrowser((await headers()).get("user-agent"))} google={oauth.google} apple={oauth.apple} dev={devLoginEnabled()} />}
       </body>
     </html>
   );

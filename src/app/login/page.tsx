@@ -1,9 +1,12 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { devLogin, emailLogin } from "@/app/actions";
+import { OpenInBrowser } from "@/components/OpenInBrowser";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Notice } from "@/components/ui";
 import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
 import { getLang } from "@/lib/i18n";
+import { inAppBrowser } from "@/lib/inApp";
 import { oauthEnabled } from "@/lib/oauth";
 import { safePath } from "@/lib/profile";
 
@@ -29,11 +32,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const oauth = oauthEnabled();
   const lang = await getLang();
   const C = COPY[lang];
+  const inApp = inAppBrowser((await headers()).get("user-agent"));
   return (
     <div className="mx-auto max-w-sm pt-6">
       <h1 className="mb-1 text-3xl font-black">{C.title}</h1>
       <p className="mb-6 text-sm text-muted">{C.sub}</p>
       <Notice params={params} lang={lang} />
+      {inApp ? (
+        <OpenInBrowser lang={lang} app={inApp} next={next} />
+      ) : (
       <a
         href={`/api/auth/google?next=${encodeURIComponent(next)}`}
         aria-disabled={!oauth.google}
@@ -41,6 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       >
         {C.google}{oauth.google ? "" : C.notSet}
       </a>
+      )}
       <details className="mt-6 text-sm">
         <summary className="cursor-pointer text-center text-muted hover:text-ink">{C.other}</summary>
         <div className="mt-4 space-y-3">

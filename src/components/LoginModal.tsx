@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { devLogin, emailLogin } from "@/app/actions";
 import type { Lang } from "@/lib/lang";
 import { Wordmark } from "./Logo";
+import { OpenInBrowser } from "./OpenInBrowser";
 import { SubmitButton } from "./SubmitButton";
 
 // 访客点这些地方时不跳页面，而是弹出登录框（像小红书那样，背景变暗）
@@ -36,7 +37,7 @@ const COPY = {
   },
 };
 
-export function LoginModal({ lang, google, apple, dev }: { lang: Lang; google: boolean; apple: boolean; dev: boolean }) {
+export function LoginModal({ lang, inApp, google, apple, dev }: { lang: Lang; inApp: { zh: string; en: string } | null; google: boolean; apple: boolean; dev: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [next, setNext] = useState("/meetups");
   const [showEmail, setShowEmail] = useState(false);
@@ -79,6 +80,9 @@ export function LoginModal({ lang, google, apple, dev }: { lang: Lang; google: b
         <p className="mt-1.5 text-sm text-muted">{C.sub}</p>
 
         <div className="mt-7 space-y-3">
+          {inApp ? (
+            <OpenInBrowser lang={lang} app={inApp} next={next} />
+          ) : (
           <a
             href={`/api/auth/google?next=${encodeURIComponent(next)}`}
             aria-disabled={!google}
@@ -88,6 +92,7 @@ export function LoginModal({ lang, google, apple, dev }: { lang: Lang; google: b
             {C.google}
             {google ? "" : C.notSet}
           </a>
+          )}
           {apple && (
             <a href={`/api/auth/apple?next=${encodeURIComponent(next)}`} className="flex h-12 w-full items-center justify-center rounded-full border border-line text-[15px] font-bold hover:bg-sesame">
               {C.apple}
