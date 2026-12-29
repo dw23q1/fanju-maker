@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { againReveal, cleanGoalTitle, cleanTakeaway, countByCategory, formatDay, pickTimeline } from "../src/lib/goals";
+import { againReveal, cleanGoalTitle, cleanTakeaway, countByCategory, formatDay, GOAL_TITLE_MAX, splitPast, STAGES } from "../src/lib/goals";
+import { PLANS, planSteps, suggestGoals, suggestSteps } from "../src/lib/plans";
 
 const now = new Date("2026-12-24T08:00:00Z"); // 悉尼 12/24 19:00
 
@@ -18,19 +19,30 @@ describe("目标", () => {
 });
 
 describe("时间线", () => {
-  const at = (h: number, kind = "counted") => ({ at: new Date(now.getTime() + h * 3600000), kind });
-  it("只写最近 3 个和接下来 2 个，其余给数量", () => {
-    const r = pickTimeline([at(3), at(-1), at(-5), at(1), at(-3), at(-9), at(2)], now);
-    expect(r.past).toEqual([at(-5), at(-3), at(-1)]);
-    expect(r.next).toEqual([at(1), at(2)]);
-    expect([r.hidden, r.later]).toEqual([1, 1]);
+  const at = (h: number) => ({ at: new Date(now.getTime() + h * 3600000) });
+  it("按时间排，太多时把更早的收起来，只多一条不收", () => {
+    const hours = [-3, -9, -1, -7, -5, -2, -8];
+    expect(splitPast(hours.map(at))).toEqual({ older: [], recent: [-9, -8, -7, -5, -3, -2, -1].map(at) });
+    expect(splitPast([...hours, -20].map(at)).older).toEqual([-20, -9].map(at));
   });
-  it("和目标有关的优先，别的局只补空位，顺序仍按时间", () => {
-    const r = pickTimeline([at(-9), at(-7, "step"), at(-5, "past"), at(-1, "past")], now);
-    expect(r.past).toEqual([at(-9), at(-7, "step"), at(-1, "past")]);
-    expect(r.hidden).toBe(1);
+});
+
+describe("现成步骤", () => {
+  it("每个状态都有几个目标可以点，长度不超过上限", () => {
+    for (const s of STAGES) for (const lang of ["zh", "en"] as const) expect(suggestGoals(s.key, lang).length).toBeGreaterThanOrEqual(3);
+    for (const p of PLANS) for (const x of [p.zh, p.en]) {
+      expect(x.steps.length).toBeGreaterThanOrEqual(4);
+      for (const line of [x.title, ...x.steps]) expect(line.length).toBeLessThanOrEqual(GOAL_TITLE_MAX);
+    }
   });
-  it("一个局都没有也不出错", () => expect(pickTimeline([], now)).toEqual({ hidden: 0, past: [], next: [], later: 0 }));
+  it("点了哪个目标就给哪一套；自己写的按关键词找，找不到给通用的", () => {
+    for (const p of PLANS) for (const lang of ["zh", "en"] as const) expect(suggestSteps(p[lang].title, lang)).toEqual({ steps: p[lang].steps, known: true });
+    expect(suggestSteps("拿到 Big4 暑期实习", "zh").steps).toContain("改好一版简历");
+    expect(suggestSteps("学会冲浪", "zh").known).toBe(false);
+  });
+  it("现在这一步之前的算做完，空的去掉且不影响位置", () => {
+    expect(planSteps(["a", " ", "b", "c"], 2)).toEqual([{ title: "a", done: true }, { title: "b", done: false }, { title: "c", done: false }]);
+  });
 });
 
 describe("收获和数字", () => {

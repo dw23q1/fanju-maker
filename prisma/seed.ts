@@ -129,8 +129,11 @@ async function main() {
   const goal = await db.goal.create({ data: { userId: u[0].id, stage: "UNI", title: "拿到 Big4 审计暑期实习", createdAt: at(-23 * 24) } });
   await db.goalStep.createMany({
     data: [
-      { goalId: goal.id, title: "改好英文简历", createdAt: at(-22 * 24), doneAt: at(-15 * 24) },
-      { goalId: goal.id, title: "1 月底前交完三家网申", createdAt: at(-15 * 24) },
+      { goalId: goal.id, title: "选出想投的 5 家公司", createdAt: at(-23 * 24 + 1), doneAt: at(-21 * 24) },
+      { goalId: goal.id, title: "改好英文简历", subtitle: "阿杰帮我看了两遍", createdAt: at(-23 * 24 + 2), doneAt: at(-15 * 24) },
+      { goalId: goal.id, title: "交完三家网申", subtitle: "Deloitte、KPMG、EY", createdAt: at(-23 * 24 + 3) },
+      { goalId: goal.id, title: "练 3 次模拟面试", subtitle: "两次行为面，一次 case", createdAt: at(-23 * 24 + 4) },
+      { goalId: goal.id, title: "去面试", createdAt: at(-23 * 24 + 5) },
     ],
   });
   await db.goal.create({ data: { userId: u[1].id, stage: "PG", title: "刷完 150 道 LeetCode", createdAt: at(-10 * 24) } });

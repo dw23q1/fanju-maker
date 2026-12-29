@@ -12,7 +12,9 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
   const one = (k: string) => (Array.isArray(raw[k]) ? raw[k][0] : raw[k]) as string | undefined;
   const params = { invite: one("invite"), again: one("again"), private: one("private"), error: one("error") };
   const picked = ([] as string[]).concat(raw.pick ?? []);
-  const user = await requireProfile("/meetups/new");
+  // 从时间线的某一步点过来时带着标题，资料没填完也别丢
+  const title = one("title")?.slice(0, 40);
+  const user = await requireProfile(title ? `/meetups/new?title=${encodeURIComponent(title)}` : "/meetups/new");
   const friendIds = await getFriendIds(user.id);
   const friends = await db.user.findMany({ where: { id: { in: friendIds } }, select: { id: true, nickname: true, avatarUrl: true } });
   // “再约一次”：沿用上一次饭局的餐厅，并默认勾选那桌里的搭子
@@ -44,7 +46,7 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
         friends={friends.map((f) => ({ ...f, nickname: f.nickname ?? (en ? "Friend" : "朋友") }))}
         preselected={preselected}
         defaultPrivate={Boolean(preselected.length || again || params.private)}
-        defaultTitle={again ? en ? `${again.title} (again)` : `${again.title}（再聚）` : undefined}
+        defaultTitle={again ? en ? `${again.title} (again)` : `${again.title}（再聚）` : title}
         defaultRestaurant={again?.restaurant}
         defaultAddress={again?.address}
       />

@@ -4,15 +4,16 @@ import { appealAbsence, closeGoal, logout } from "@/app/actions";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FriendsPanel } from "@/components/FriendsPanel";
 import { GoalForm } from "@/components/GoalForm";
-import { GoalCard, Trail, type TrailStop } from "@/components/GoalTrail";
+import { GoalCard, type TrailStop } from "@/components/GoalTrail";
 import { History } from "@/components/History";
 import { ProfileHead } from "@/components/ProfileHead";
 import { LangSwitch } from "@/components/Shell";
+import { TimelinePlanner } from "@/components/TimelinePlanner";
 import { Notice } from "@/components/ui";
 import { isAdmin, requireUser } from "@/lib/auth";
 import { ABSENCE_LIMIT } from "@/lib/constants";
 import { db } from "@/lib/db";
-import { againReveal, formatDay, stageLabel } from "@/lib/goals";
+import { againReveal, formatDay, splitPast, stageLabel } from "@/lib/goals";
 import { getLang } from "@/lib/i18n";
 import { t } from "@/lib/lang";
 import { ME } from "@/lib/meText";
@@ -66,24 +67,38 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
   const goalTitle = new Map(goals.map((g) => [g.id, g.title]));
   const again = againReveal(user.id, ratings);
 
-  // 时间轴上的点。有目标：定下目标之后的局和做完的每一步；没有目标：加入以来所有的局、做完的步骤和搞定的目标
-  const stops: TrailStop[] = all.flatMap((m) => {
-    if (!m.startsAt || phase(m) === "FAILED") return [];
-    const done = phase(m) === "ENDED";
-    const counted = done && (goal ? mine(m).goalId === goal.id : !!mine(m).goalId);
-    if (goal && m.startsAt < goal.createdAt && !counted) return [];
-    return [{ id: m.id, title: m.title, at: m.startsAt, kind: counted ? ("counted" as const) : done ? ("past" as const) : ("next" as const) }];
+  // 时间线上过去的点：加入、参加过的局、做完的步骤、搞定的目标、定下现在的目标；next 是约好还没开始的局
+  const day = (d: Date) => formatDay(d, lang, now);
+  const G = T.goal;
+  const comma = lang === "en" ? ", " : "，";
+  const stopOf = (m: (typeof all)[number], done: boolean): TrailStop => ({
+    id: m.id, title: m.title, at: m.startsAt!, href: `/meetups/${m.id}`,
+    sub: [day(m.startsAt!), m.restaurant].filter(Boolean).join(comma),
+    dot: !done ? "next" : mine(m).goalId ? "done" : "past",
   });
-  for (const g of goal ? [goal] : goals) {
-    for (const s of g.steps) if (s.doneAt) stops.push({ id: s.id, title: s.title, at: s.doneAt, kind: "step" });
-    if (g.status === "DONE" && g.closedAt) stops.push({ id: g.id, title: g.title, at: g.closedAt, kind: "goal" });
+  const past: TrailStop[] = [
+    { id: "joined", title: G.joined, sub: day(user.createdAt), at: user.createdAt, dot: "past" },
+    ...ended.filter((m) => m.startsAt).map((m) => stopOf(m, true)),
+  ];
+  for (const g of goals) {
+    const current = g === goal;
+    if (current) past.push({ id: g.id, title: G.set, sub: day(g.createdAt), at: g.createdAt, dot: "done" });
+    if (g.status === "DONE" && g.closedAt) past.push({ id: g.id, title: G.reached(g.title), sub: day(g.closedAt), at: g.closedAt, dot: "done" });
+    for (const s of g.steps) {
+      if (!s.doneAt) continue;
+      // 定目标之前就做完的不知道是哪天，只写“之前”，排在定下目标的前面
+      const before = s.doneAt <= g.createdAt;
+      past.push({
+        id: s.id, title: s.title, dot: "done", step: current ? s : undefined,
+        sub: [before ? G.before : day(s.doneAt), s.subtitle].filter(Boolean).join(comma),
+        at: before ? new Date(g.createdAt.getTime() - 1) : s.doneAt,
+      });
+    }
   }
-  const step = goal?.steps.find((s) => !s.doneAt) ?? null;
+  const next = upcoming.filter((m) => m.startsAt && m.startsAt > now && phase(m) !== "FAILED").map((m) => stopOf(m, false));
   const editing = goal && params.goal === "edit";
   // 最近 14 天结束、还没写收获的局，只提醒最近一个
   const toWrite = ended.find((m) => !mine(m).takeaway && now.getTime() - m.startsAt!.getTime() < 14 * 86400000);
-
-  const trail = <Trail goal={goal} since={goal?.createdAt ?? user.createdAt} stops={stops} lang={lang} now={now} />;
 
   const cards = (list: typeof all) => (
     <div className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3 lg:gap-x-6">
@@ -115,21 +130,20 @@ export default async function MePage({ searchParams }: { searchParams: Promise<R
       </ProfileHead>
 
       <section aria-label={T.goal.title} className="panel mb-8 mt-4 p-5 sm:p-7 lg:mb-10">
-        {goal && !editing ? (
-          <GoalCard goal={goal} step={step} lang={lang}>{trail}</GoalCard>
-        ) : (
-          <>
-          <GoalForm
+        {!goal || (!goal.steps.length && !editing) ? (
+          <TimelinePlanner
+            key={goal?.id ?? "new"}
             lang={lang}
             goal={goal ? { stage: goal.stage, title: goal.title, visible: goal.visible } : undefined}
+            past={splitPast(past).recent.slice(-3).map((p) => ({ key: p.id, title: p.title, sub: p.sub }))}
           />
-          {!goal && <div className="mt-8 border-t border-line pt-7">{trail}</div>}
-          {editing && (
-            <div className="mt-6 flex gap-5">
-              <form action={closeGoal.bind(null, "DROPPED")}><button className="btn-link">{T.goal.drop}</button></form>
-            </div>
-          )}
+        ) : editing ? (
+          <>
+            <GoalForm lang={lang} goal={{ stage: goal.stage, title: goal.title, visible: goal.visible }} />
+            <form action={closeGoal.bind(null, "DROPPED")} className="mt-6"><button className="btn-link">{T.goal.drop}</button></form>
           </>
+        ) : (
+          <GoalCard goal={goal} past={past} next={next} lang={lang} />
         )}
       </section>
 
