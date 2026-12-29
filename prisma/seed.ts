@@ -4,6 +4,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { upcomingSlots } from "../src/lib/time";
 
+// 下面会先清空所有表，所以只允许对本机数据库运行
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")) {
+  throw new Error("db:seed deletes all data first, so it only runs against a database on localhost.");
+}
+
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const j = (x: string[]) => JSON.stringify(x);
 const H = 3600000;

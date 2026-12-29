@@ -69,9 +69,10 @@ The live site runs on Vercel with a Neon database.
 
 1. Create a Neon project and copy its connection string into `DATABASE_URL`.
 2. Import the repository into Vercel and set the build command to `npm run build:deploy`, which runs database migrations first.
-3. Set the variables listed in [`.env.example`](.env.example). `ENABLE_DEV_LOGIN` must be `false` in production.
-4. For Google sign-in, add `${APP_URL}/api/auth/google/callback` as the callback address.
-5. `vercel.json` runs `/api/cron` once a day for reminders and clean-up.
+3. Create a second Neon project for previews and set its connection string as `PREVIEW_DATABASE_URL`, for the Preview environment only. Preview builds run migrations too, so they must not share the live database.
+4. Set the variables listed in [`.env.example`](.env.example). `ENABLE_DEV_LOGIN` must be `false` in production.
+5. For Google sign-in, add `${APP_URL}/api/auth/google/callback` as the callback address.
+6. `vercel.json` runs `/api/cron` once a day for reminders and clean-up.
 
 ## Not done yet
 
