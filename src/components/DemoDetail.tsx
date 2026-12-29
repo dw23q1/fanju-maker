@@ -55,7 +55,7 @@ export function DemoDetail({ id, lang }: { id: string; lang: "zh" | "en" }) {
         </section>
         <div className="mt-8 rounded-2xl bg-sesame p-5">
           <p className="text-sm text-[#3a3a3c]">{C.banner}</p>
-          <Link href={`/meetups/new?cat=${m.category}`} className="btn mt-4 h-12 w-full text-base">{C.cta}</Link>
+          <Link href={m.template ? `/meetups/new?tpl=${m.template}` : `/meetups/new?cat=${m.category}`} className="btn mt-4 h-12 w-full text-base">{C.cta}</Link>
         </div>
       </div>
     </div>

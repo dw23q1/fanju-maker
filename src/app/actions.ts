@@ -34,6 +34,8 @@ import { parseSlots, slotsFromForm } from "@/lib/slots";
 import { getLang } from "@/lib/i18n";
 import { notifyCancelled, notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
+import { NOTE_MAX, templateOf, TITLE_MAX } from "@/lib/templates";
+import type { JoinVia } from "@/lib/pilot";
 
 const fail = (path: string, msg: string): never => {
   // 参数要放在 #锚点 前面，否则页面读不到报错
@@ -244,7 +246,7 @@ export async function createMeetup(formData: FormData) {
     const v = Number(formData.get(k));
     return Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   };
-  const title = s("title", 40);
+  const title = s("title", TITLE_MAX);
   const isOnline = s("isOnline", 2) === "1";
   // 线下：优先用 Google 地图选中的地点；没选（或没配置地图）就用输入的文字，区域从地址里猜
   const typed = s("address", 160);
@@ -297,9 +299,10 @@ export async function createMeetup(formData: FormData) {
       minSize: MIN_TO_DEPART,
       startsAt,
       flexSlots: flexSlots.length ? JSON.stringify(flexSlots) : null,
-      note: s("note", 200) || null,
+      note: s("note", NOTE_MAX) || null,
+      templateKey: templateOf(s("templateKey", 40))?.key ?? null,
       isPublic,
-      members: { create: { userId: user.id, confirmedAt: new Date(), slots: flexSlots.length ? JSON.stringify(flexSlots) : null } },
+      members: { create: { userId: user.id, via: "HOST" satisfies JoinVia, confirmedAt: new Date(), slots: flexSlots.length ? JSON.stringify(flexSlots) : null } },
       invites: { create: invitees.map((userId) => ({ userId })) },
       pollOptions: { create: options.map((d) => ({ startsAt: d })) },
       // 封面图（选填）：只收浏览器压缩好的 JPEG，单独存一张表
@@ -333,7 +336,7 @@ export async function joinMeetup(meetupId: string, token: string | null, formDat
   const err = await joinError(meetupId, user.id, token);
   if (err) fail(back, err);
   // “人齐再定”的局：加入时要在发起人的时段里勾至少一个
-  const flex = await db.meetup.findUnique({ where: { id: meetupId }, select: { flexSlots: true } });
+  const flex = await db.meetup.findUnique({ where: { id: meetupId }, select: { flexSlots: true, inviteToken: true, invites: { where: { userId: user.id }, select: { userId: true } } } });
   const hostSlots = parseSlots(flex?.flexSlots);
   let slots: string | null = null;
   if (hostSlots.length) {
@@ -344,10 +347,11 @@ export async function joinMeetup(meetupId: string, token: string | null, formDat
     if (!mine.length) fail(back, "至少选一个你方便的时段");
     slots = JSON.stringify(mine);
   }
+  const via: JoinVia = flex?.invites.length ? "INVITE" : token && token === flex?.inviteToken ? "LINK" : "FEED";
   await db.meetupMember.upsert({
     where: { meetupId_userId: { meetupId, userId: user.id } },
-    create: { meetupId, userId: user.id, slots },
-    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date(), slots },
+    create: { meetupId, userId: user.id, slots, via },
+    update: { cancelledAt: null, confirmedAt: null, joinedAt: new Date(), slots, via },
   });
   const host = await db.meetup.findUnique({ where: { id: meetupId }, select: { hostId: true } });
   if (host) await pushInApp([host.hostId], "JOINED", meetupId, user.id);

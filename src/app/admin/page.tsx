@@ -3,12 +3,15 @@ import { addRestaurant, resolveReport, toggleRestaurant } from "./actions";
 import { FeedbackList } from "@/components/FeedbackList";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Empty, Notice, Section } from "@/components/ui";
-import { requireAdmin } from "@/lib/auth";
+import { PilotPanel } from "@/components/PilotPanel";
+import { isAdmin, requireAdmin } from "@/lib/auth";
 import { AREAS, CUISINES } from "@/lib/constants";
 import { db } from "@/lib/db";
 import { cohorts, funnel, SMALL_SAMPLE } from "@/lib/funnel";
 import { parseList } from "@/lib/json";
 import { computeMetrics } from "@/lib/metrics";
+import { pilot } from "@/lib/pilot";
+import { SCENES, sceneOf } from "@/lib/templates";
 import { formatDate, formatTime } from "@/lib/time";
 
 const KIND = { NO_SHOW: "缺席", ABUSE: "骚扰 / 不当行为" } as Record<string, string>;
@@ -17,11 +20,11 @@ const STATUS = { OPEN: "待处理", APPEALED: "已申诉", UPHELD: "成立", DIS
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   await requireAdmin();
-  const [users, profiled, meetups, ratings, noShows, reports, restaurants] = await Promise.all([
-    db.user.findMany({ select: { id: true, createdAt: true } }),
+  const [users, profiled, meetups, ratings, noShows, reports, restaurants, wrote] = await Promise.all([
+    db.user.findMany({ select: { id: true, createdAt: true, email: true } }),
     // 和 isProfileComplete 同一口径；照片很大，只在数据库里判断，不取出来
     db.user.findMany({ where: { nickname: { notIn: [""] }, bio: { notIn: [""] }, ageRange: { not: null }, avatarUrl: { startsWith: "data:image/" } }, select: { id: true, tags: true } }),
-    db.meetup.findMany({ select: { id: true, startsAt: true, departedAt: true, cancelled: true, minSize: true, members: { select: { userId: true, joinedAt: true, cancelledAt: true } } } }),
+    db.meetup.findMany({ select: { id: true, hostId: true, mode: true, isPublic: true, templateKey: true, createdAt: true, flexSlots: true, startsAt: true, departedAt: true, cancelled: true, minSize: true, members: { select: { userId: true, via: true, slots: true, joinedAt: true, cancelledAt: true, removedAt: true } } } }),
     db.rating.findMany({ select: { meetupId: true, raterId: true, rateeId: true, value: true, createdAt: true } }),
     db.report.findMany({ where: { kind: "NO_SHOW", status: { not: "DISMISSED" }, meetupId: { not: null } }, select: { meetupId: true, reportedId: true } }),
     db.report.findMany({
@@ -30,6 +33,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       orderBy: [{ status: "desc" }, { createdAt: "asc" }],
     }),
     db.restaurant.findMany({ orderBy: [{ active: "desc" }, { area: "asc" }] }),
+    // 收获只有本人能看：这里只查谁写过，不取内容
+    db.meetupMember.findMany({ where: { takeaway: { not: null } }, select: { meetupId: true, userId: true } }),
   ]);
   const m = computeMetrics(meetups, ratings, noShows.map((r) => ({ meetupId: r.meetupId!, reportedId: r.reportedId })));
   const profileDone = new Set(profiled.filter((u) => parseList(u.tags).length >= 3).map((u) => u.id));
@@ -37,11 +42,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const absences = noShows.map((r) => ({ meetupId: r.meetupId!, reportedId: r.reportedId }));
   const steps = funnel(people, meetups, ratings, absences);
   const weeks = cohorts(people, meetups, absences).slice(0, 8);
+  const scene = params.scene && params.scene in SCENES ? params.scene : null;
+  const inScene = new Set(meetups.filter((x) => sceneOf(x.templateKey) === scene).map((x) => x.id));
+  const trial = pilot({
+    meetups,
+    inScope: scene ? (id) => inScene.has(id) : undefined,
+    ratings,
+    noShows: absences,
+    wrote,
+    staff: new Set(users.filter(isAdmin).map((u) => u.id)),
+  });
   const show = (v: number | null) => (v == null ? "—" : `${v}%`);
   const tiles: [string, string, string][] = [
     ["本周互相想再见", String(m.mutualThisWeek), `累计 ${m.mutualTotal} 对（北极星）`],
     ["成局率", show(m.formRate), `${m.formedCount} / ${m.pastCount} 个到点的饭局`],
-    ["到场率", show(m.attendanceRate), "扣除被举报缺席"],
+    ["没被报缺席", show(m.attendanceRate), "没人举报就算到了，比真实到场高"],
     ["饭后选择完成率", show(m.ratingRate), "已结束饭局的成员"],
     ["30 天复约率", show(m.repeat30Rate), `${m.repeatEligible} 人可计算`],
     ["用户", String(users.length), `${profileDone.size} 人填完资料`],
@@ -51,6 +66,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div>
       <h1 className="h-display mb-4 text-3xl font-bold">管理后台</h1>
       <Notice params={params} />
+
+      <PilotPanel data={trial} scene={scene} />
 
       <Section title="核心指标">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

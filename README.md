@@ -60,6 +60,8 @@ npm run build
 | `src/lib/goals.ts` | Goal, timeline and notes rules |
 | `src/lib/rules.ts` | When a plan goes ahead, mutual "Again", who is kept apart |
 | `src/lib/funnel.ts` | New-user funnel and weekly groups |
+| `src/lib/templates.ts` | Ready-made plans such as mock interviews. Add or delete an entry to change the list |
+| `src/lib/pilot.ts` | Should the pilot go on: full tables, attendance, coming back within two weeks |
 | `src/lib/matching.ts` | Automatic dinner groups from the first version. The page still exists at `/match` but nothing links to it |
 | `prisma/schema.prisma` | Database tables |
 | `tests` | Unit tests |
