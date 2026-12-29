@@ -9,11 +9,14 @@ import { Avatar } from "./ui";
 import { CoverPicker } from "./CoverPicker";
 import { parseLocal } from "@/lib/time";
 import { ActivityCard } from "./ActivityCard";
+import { NOTE_MAX, TEMPLATES, templateOf, TITLE_MAX } from "@/lib/templates";
 
 type Props = {
   lang: "zh" | "en";
   categories: readonly { key: string; zh: string; en: string }[];
   defaultCategory?: string;
+  /** 从示例帖子点“发起类似的局”进来时，直接套用这个模板 */
+  defaultTemplate?: string;
   friends: { id: string; nickname: string; avatarUrl: string | null }[];
   preselected: string[];
   defaultPrivate: boolean;
@@ -28,6 +31,8 @@ type Props = {
 
 const COPY = {
   zh: {
+    template: "从模板开始（选填）",
+    templateHint: "选一个就会填好标题、分类、人数和流程，每一项都能改。再点一次恢复原来的内容。",
     what: "做什么、在哪",
     category: "分类",
     title: "标题",
@@ -63,6 +68,8 @@ const COPY = {
     previewPlace: "地点",
   },
   en: {
+    template: "Start from a template (optional)",
+    templateHint: "Fills in the title, category, group size and a rough agenda. You can change all of it. Tap again to undo.",
     what: "What and where",
     category: "Category",
     title: "Title",
@@ -104,10 +111,30 @@ export function NewMeetupForm(p: Props) {
   const hasPref = p.prefDays.length > 0 && p.prefBands.length > 0;
   const [timeMode, setTimeMode] = useState<"fixed" | "flex">("flex");
   const [isPublic, setIsPublic] = useState(!p.defaultPrivate);
-  const [category, setCategory] = useState(p.defaultCategory ?? "FOOD");
+  // 套用模板 = 一次替换这四项；before 记住套用前的内容，再点一次同一个模板就恢复
+  const fromTemplate = (key?: string | null) => {
+    const tpl = templateOf(key);
+    return tpl ? { title: tpl[p.lang].title, category: tpl.category as string, maxSize: String(tpl.maxSize), note: tpl[p.lang].note } : null;
+  };
+  const blank = { title: p.defaultTitle ?? "", category: p.defaultCategory ?? "FOOD", maxSize: "", note: "" };
+  const [draft, setDraft] = useState(fromTemplate(p.defaultTemplate) ?? blank);
+  const [before, setBefore] = useState(blank);
+  const [templateKey, setTemplateKey] = useState(templateOf(p.defaultTemplate)?.key ?? "");
+  const { title, category, maxSize, note } = draft;
+  const edit = (part: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...part }));
+  const pickTemplate = (key: string) => {
+    if (key === templateKey) {
+      setDraft(before);
+      setTemplateKey("");
+      return;
+    }
+    // 当前内容不是某个模板的原文，说明有自己写的东西，先记下来
+    if (JSON.stringify(draft) !== JSON.stringify(fromTemplate(templateKey))) setBefore(draft);
+    setDraft(fromTemplate(key)!);
+    setTemplateKey(key);
+  };
   const [online, setOnline] = useState(false);
   const [cover, setCover] = useState("");
-  const [title, setTitle] = useState(p.defaultTitle ?? "");
   const [place, setPlace] = useState(p.defaultRestaurant ?? "");
   const cross = (days: number[], bands: number[]) => JSON.stringify(days.flatMap((d) => bands.map((b) => `${d}-${b}`)));
   const [slotsJson, setSlotsJson] = useState(cross(p.prefDays, p.prefBands));
@@ -151,6 +178,26 @@ export function NewMeetupForm(p: Props) {
         </div>
       </aside>
       <div className="space-y-6">
+      <fieldset className="card">
+        <legend className="px-1 text-sm font-bold text-chili">{C.template}</legend>
+        <input type="hidden" name="templateKey" value={templateKey} />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {TEMPLATES.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              aria-pressed={templateKey === x.key}
+              onClick={() => pickTemplate(x.key)}
+              className={`rounded-control border px-3 py-2.5 text-left transition ${templateKey === x.key ? "border-chili bg-accent-soft" : "border-line bg-paper hover:bg-sesame"}`}
+            >
+              <span className="block text-sm font-semibold">{x[p.lang].name}</span>
+              <span className="mt-0.5 block text-xs text-muted">{x[p.lang].hint}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted">{C.templateHint}</p>
+      </fieldset>
+
       <fieldset className="card space-y-4">
         <legend className="px-1 text-sm font-bold text-chili">{C.what}</legend>
         <div>
@@ -162,7 +209,7 @@ export function NewMeetupForm(p: Props) {
                 key={c.key}
                 type="button"
                 aria-pressed={category === c.key}
-                onClick={() => setCategory(c.key)}
+                onClick={() => edit({ category: c.key })}
                 className={`rounded-control px-4 py-2 text-sm ${category === c.key ? "bg-ink font-bold text-white" : "bg-sesame text-ink"}`}
               >
                 {c[p.lang]}
@@ -173,7 +220,7 @@ export function NewMeetupForm(p: Props) {
         <CoverPicker lang={p.lang} value={cover} onChange={setCover} />
         <div>
           <label className="label" htmlFor="title">{C.title}</label>
-          <input id="title" name="title" required maxLength={40} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={C.titlePh} className="field" />
+          <input id="title" name="title" required maxLength={TITLE_MAX} value={title} onChange={(e) => edit({ title: e.target.value })} placeholder={C.titlePh} className="field" />
         </div>
         <div>
           <input type="hidden" name="isOnline" value={online ? "1" : ""} />
@@ -196,7 +243,7 @@ export function NewMeetupForm(p: Props) {
         )}
         <div className="sm:w-1/3">
           <label className="label" htmlFor="maxSize">{C.maxSize}</label>
-          <select id="maxSize" name="maxSize" defaultValue="" className="field">
+          <select id="maxSize" name="maxSize" value={maxSize} onChange={(e) => edit({ maxSize: e.target.value })} className="field">
             <option value="">{C.noLimit}</option>
             {[2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map((n) => <option key={n} value={n}>{C.people(n)}</option>)}
           </select>
@@ -259,7 +306,7 @@ export function NewMeetupForm(p: Props) {
 
       <div>
         <label className="label" htmlFor="note">{C.note}</label>
-        <textarea id="note" name="note" rows={2} maxLength={200} className="field" placeholder={C.notePh} />
+        <textarea id="note" name="note" rows={note.length > 60 ? 8 : 2} maxLength={NOTE_MAX} value={note} onChange={(e) => edit({ note: e.target.value })} className="field" placeholder={C.notePh} />
       </div>
 
       <SubmitButton className="btn w-full py-3">{C.submit}</SubmitButton>
