@@ -16,6 +16,7 @@ export const isStage = (key: string) => STAGES.some((s) => s.key === key);
 export const stageLabel = (key: string, lang: Lang) => STAGES.find((s) => s.key === key)?.[lang] ?? "";
 
 export const GOAL_TITLE_MAX = 40;
+export const STEP_SUB_MAX = 60;
 export const TAKEAWAY_LINES = 3;
 const DAY = 86400000;
 
@@ -31,22 +32,14 @@ export function formatDay(d: Date, lang: Lang, now = new Date()): string {
   return `${far ? `${y} 年 ` : ""}${m} 月 ${day} 日`;
 }
 
-/** 时间线上最多放几个已经发生的、几个即将开始的，多了字就挤在一起。 */
-export const TIMELINE_PAST = 3;
-export const TIMELINE_NEXT = 2;
+/** 时间线上直接写出来的过去的点；更早的收在“看更早的”里。 */
+export const TIMELINE_PAST = 6;
 
-/** 挑出时间线上要写出来的点（按时间从早到晚），其余的只给数量。已经发生的，和目标有关的优先，剩下的位置才放别的局。 */
-export function pickTimeline<S extends { at: Date; kind: string }>(stops: S[], now = new Date()): { hidden: number; past: S[]; next: S[]; later: number } {
+/** 过去的点按时间排好，分成收起来的和直接显示的。只多出一个时不收，免得点开只有一条。 */
+export function splitPast<S extends { at: Date }>(stops: S[]): { older: S[]; recent: S[] } {
   const sorted = [...stops].sort((a, b) => a.at.getTime() - b.at.getTime());
-  const past = sorted.filter((s) => s.at <= now);
-  const next = sorted.filter((s) => s.at > now);
-  const chosen = new Set([...past.filter((s) => s.kind === "past"), ...past.filter((s) => s.kind !== "past")].slice(-TIMELINE_PAST));
-  return {
-    hidden: past.length - chosen.size,
-    past: past.filter((s) => chosen.has(s)),
-    next: next.slice(0, TIMELINE_NEXT),
-    later: Math.max(0, next.length - TIMELINE_NEXT),
-  };
+  const cut = sorted.length > TIMELINE_PAST + 1 ? sorted.length - TIMELINE_PAST : 0;
+  return { older: sorted.slice(0, cut), recent: sorted.slice(cut) };
 }
 
 /** 收获最多三行，每行 80 字，空行去掉；全空返回 null。 */

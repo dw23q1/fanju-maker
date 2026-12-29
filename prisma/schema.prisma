@@ -83,6 +83,7 @@ model GoalStep {
   goalId    String
   goal      Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
   title     String
+  subtitle  String? // 自己写的一行补充，可以不填
   createdAt DateTime  @default(now())
   doneAt    DateTime?
 
