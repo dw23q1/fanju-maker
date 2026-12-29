@@ -7,7 +7,7 @@ import { Wordmark } from "./Logo";
 import { SubmitButton } from "./SubmitButton";
 
 // 访客点这些地方时不跳页面，而是弹出登录框（像小红书那样，背景变暗）
-const GATED = [/^\/login(\?|$)/, /^\/meetups\/new/, /^\/meetups\/(?!demo-)[^/?#]+/, /^\/me(\/|\?|#|$)/, /^\/profile/, /^\/friends/, /^\/match/];
+const GATED = [/^\/login(\?|$)/, /^\/meetups\/new/, /^\/meetups\/(?!demo-)[^/?#]+/, /^\/me(\/|\?|#|$)/, /^\/profile/, /^\/friends/, /^\/match/, /^\/account/, /^\/notifications/];
 
 const COPY = {
   zh: {
@@ -17,7 +17,7 @@ const COPY = {
     apple: "用 Apple 继续",
     other: "用邮箱登录",
     send: "发送登录链接",
-    terms: "继续即表示你同意社区规则和隐私政策。",
+    terms: ["继续即表示你年满 18 岁，并同意", "社区规则", "和", "隐私政策", "。"],
     close: "关闭",
     dev: "开发模式：任意邮箱直接登录",
     notSet: "（未配置）",
@@ -29,7 +29,7 @@ const COPY = {
     apple: "Continue with Apple",
     other: "Log in with email",
     send: "Send login link",
-    terms: "By continuing you agree to the community rules and privacy policy.",
+    terms: ["By continuing you confirm you're 18 or older and agree to the ", "community rules", " and ", "privacy policy", "."],
     close: "Close",
     dev: "Dev mode: log in with any email",
     notSet: " (not set up)",
@@ -118,7 +118,7 @@ export function LoginModal({ lang, google, apple, dev }: { lang: Lang; google: b
           </form>
         )}
 
-        <p className="mt-6 text-xs leading-relaxed text-muted">{C.terms}</p>
+        <p className="mt-6 text-xs leading-relaxed text-muted">{C.terms[0]}<a href="/rules" className="underline">{C.terms[1]}</a>{C.terms[2]}<a href="/privacy" className="underline">{C.terms[3]}</a>{C.terms[4]}</p>
       </div>
     </dialog>
   );

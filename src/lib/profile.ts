@@ -17,9 +17,12 @@ export function isProfileComplete(u: ProfileFields): boolean {
   return Boolean(hasOwnPhoto(u.avatarUrl) && u.nickname?.trim() && u.ageRange && u.bio?.trim() && parseList(u.tags).length >= MIN_TAGS);
 }
 
+/** 只允许跳到本站路径；浏览器会把 "//" 和 "/\\" 开头的当成别的网站。 */
+export const safePath = (next: string | null | undefined): string => (next && /^\/(?![/\\])/.test(next) ? next : "/meetups");
+
 /** 登录后去哪：第一次使用（资料没填完）先去填资料，填完再回到原来要去的页面。 */
 export function afterLogin(u: ProfileFields, next: string): string {
-  const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/meetups";
+  const safe = safePath(next);
   return isProfileComplete(u) ? safe : `/profile?need=1&next=${encodeURIComponent(safe)}`;
 }
 

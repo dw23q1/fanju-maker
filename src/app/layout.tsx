@@ -5,17 +5,26 @@ import { BottomNav, Container, LangSwitch, SideNav } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { LoginModal } from "@/components/LoginModal";
 import { Wordmark } from "@/components/Logo";
-import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
+import { appUrl, devLoginEnabled, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getLang } from "@/lib/i18n";
 import { t } from "@/lib/lang";
 import { oauthEnabled } from "@/lib/oauth";
+import { BRAND } from "@/lib/share";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return (await getLang()) === "en"
-    ? { title: "Smalltable · Sydney", description: "Small meetups in Sydney for careers, study and shared goals. See who you're meeting before you go." }
-    : { title: "小桌 · 悉尼", description: "在悉尼约一个有目的的小局：改简历、模拟面试、学习小组、行业分享。见面前先了解对方在做什么。" };
+  const lang = await getLang();
+  const text =
+    lang === "en"
+      ? { title: "Smalltable · Sydney", description: "Small meetups in Sydney for careers, study and shared goals. See who you're meeting before you go." }
+      : { title: "小桌 · 悉尼", description: "在悉尼约一个有目的的小局：改简历、模拟面试、学习小组、行业分享。见面前先了解对方在做什么。" };
+  return {
+    ...text,
+    metadataBase: new URL(appUrl()),
+    openGraph: { ...text, siteName: BRAND[lang].name, type: "website", images: [{ url: `/api/og?lang=${lang}`, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image" },
+  };
 }
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
@@ -43,11 +52,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <SideNav labels={labels} />
             <div className="mt-auto flex flex-col gap-5 px-4">
               <p className="text-xs leading-[1.9] text-muted">
-                {L.rules}
+                <Link href="/rules" className="hover:text-ink">{L.rules}</Link>
                 <br />
                 <Link href="/privacy" className="hover:text-ink">{L.privacy}</Link>
                 <br />
-                {L.feedback}
+                <Link href="/feedback" className="hover:text-ink">{L.feedback}</Link>
               </p>
               <Suspense>
                 <LangSwitch lang={lang} label={L.language} />
@@ -78,9 +87,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </div>
               </div>
             </header>
-            <main className="px-5 pb-28 pt-2 lg:pb-12 lg:pl-4 lg:pr-10">
+            <main className="px-5 pb-10 pt-2 lg:pb-12 lg:pl-4 lg:pr-10">
               <Container>{children}</Container>
             </main>
+            {/* 手机版没有侧栏，规则、隐私、反馈和语言切换放在页面最下面 */}
+            <footer className="flex flex-col items-center gap-4 px-5 pb-28 text-[13px] text-muted lg:hidden">
+              <p className="flex gap-5">
+                <Link href="/rules">{L.rules}</Link>
+                <Link href="/privacy">{L.privacy}</Link>
+                <Link href="/feedback">{L.feedback}</Link>
+              </p>
+              <Suspense>
+                <LangSwitch lang={lang} label={L.language} center />
+              </Suspense>
+            </footer>
           </div>
         </div>
         <BottomNav labels={labels} />

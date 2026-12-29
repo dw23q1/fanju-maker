@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -31,8 +32,29 @@ import { isProfileComplete } from "@/lib/profile";
 import { commonGround, hasStarted, phaseLabel } from "@/lib/rules";
 import { DETAIL } from "@/lib/detailText";
 import { getLang } from "@/lib/i18n";
+import { postLang } from "@/lib/lang";
+import { BRAND, shareWhen, shareWhere } from "@/lib/share";
 import { BAND_TIMES, bandsOf, dayCounts, daysOf, nextDates, parseSlots, slotOf, slotSummary, suggestTimes } from "@/lib/slots";
-import { formatCardTime, parseLocal } from "@/lib/time";
+import { formatCardTime } from "@/lib/time";
+
+/** 分享到群里时显示这个局的标题、时间和地点。仅受邀可见的局，链接里没带邀请码就只显示网站名。 */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }): Promise<Metadata> {
+  const [{ id }, { t: token }] = await Promise.all([params, searchParams]);
+  const m = await db.meetup.findUnique({ where: { id }, select: { title: true, note: true, isOnline: true, restaurant: true, startsAt: true, flexSlots: true, isPublic: true, inviteToken: true, cancelled: true } });
+  if (!m || (!m.isPublic && token !== m.inviteToken)) return {};
+  // 群里的人不一定和发链接的人用同一种界面语言，所以按帖子本身的语言写
+  const lang = postLang(m);
+  const title = `${m.title} · ${BRAND[lang].name}`;
+  const description = m.cancelled ? (lang === "en" ? "This plan was cancelled." : "这个局已取消。") : `${shareWhen(m, lang)}, ${shareWhere(m, lang)}`.replace(", ", lang === "en" ? ", " : "，");
+  const image = `/api/og?id=${id}${m.isPublic ? "" : `&t=${token}`}&v=${m.startsAt?.getTime() ?? 0}`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, siteName: BRAND[lang].name, type: "website", images: [{ url: image, width: 1200, height: 630 }] },
+    twitter: { card: "summary_large_image" },
+    ...(m.isPublic ? {} : { robots: { index: false } }),
+  };
+}
 
 export default async function MeetupPage({
   params,
@@ -61,8 +83,9 @@ export default async function MeetupPage({
   const ages = [...new Set(members.map((x) => x.user.ageRange).filter(Boolean))];
 
   const myProfile = user && { tags: parseList(user.tags), cuisines: parseList(user.cuisines), school: user.school, major: user.major };
+  // 已注销的人没有资料可看，也不用再选想不想再见
   const cards: CardMember[] = showCards
-    ? members.map((x) => {
+    ? members.filter((x) => !x.user.deletedAt).map((x) => {
         const theirs = { tags: parseList(x.user.tags), cuisines: parseList(x.user.cuisines), school: x.user.school, major: x.user.major };
         return {
           id: x.userId,
@@ -73,7 +96,7 @@ export default async function MeetupPage({
           tags: theirs.tags,
           school: x.user.school,
           major: x.user.major,
-          common: myProfile ? commonGround(myProfile, theirs) : [],
+          common: myProfile ? commonGround(myProfile, theirs, lang) : [],
           confirmed: Boolean(x.confirmedAt),
           isHost: x.userId === m.hostId && m.mode === "USER",
         };
@@ -371,7 +394,7 @@ export default async function MeetupPage({
               <Section title={T.together}>
                 <div className="grid gap-3">
                   {cards.map((c) => (
-                    <MemberCard key={c.id} m={c} meetupId={id} isMe={c.id === user?.id} canReportNoShow={hasStarted(m.startsAt)} />
+                    <MemberCard key={c.id} lang={lang} m={c} meetupId={id} isMe={c.id === user?.id} canReportNoShow={hasStarted(m.startsAt)} />
                   ))}
                 </div>
               </Section>

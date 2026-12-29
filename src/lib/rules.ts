@@ -88,12 +88,13 @@ export function avoidSet(
 export function commonGround(
   a: { tags: string[]; cuisines: string[]; school?: string | null; major?: string | null },
   b: { tags: string[]; cuisines: string[]; school?: string | null; major?: string | null },
+  lang: "zh" | "en" = "zh",
 ): string[] {
   const out: string[] = [];
-  if (a.school && b.school && a.school.trim().toLowerCase() === b.school.trim().toLowerCase()) out.push(`同校 ${b.school}`);
-  if (a.major && b.major && a.major.trim().toLowerCase() === b.major.trim().toLowerCase()) out.push(`同专业 ${b.major}`);
+  if (a.school && b.school && a.school.trim().toLowerCase() === b.school.trim().toLowerCase()) out.push(lang === "en" ? `same school (${b.school})` : `同校 ${b.school}`);
+  if (a.major && b.major && a.major.trim().toLowerCase() === b.major.trim().toLowerCase()) out.push(lang === "en" ? `same major (${b.major})` : `同专业 ${b.major}`);
   for (const t of b.tags) if (a.tags.includes(t)) out.push(t);
-  for (const c of b.cuisines) if (a.cuisines.includes(c)) out.push(`爱吃${c}`);
+  for (const c of b.cuisines) if (a.cuisines.includes(c)) out.push(lang === "en" ? c : `爱吃${c}`);
   return out;
 }
 

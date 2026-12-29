@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { saveProfile } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AvatarPicker } from "@/components/AvatarPicker";
@@ -6,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { TagPicker } from "@/components/TagPicker";
 import { AGE_RANGES } from "@/lib/constants";
 import { getLang } from "@/lib/i18n";
+import { safePath } from "@/lib/profile";
 import { ME } from "@/lib/meText";
 import { parseList } from "@/lib/json";
 import { DayCircles } from "@/components/DayCircles";
@@ -17,7 +19,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const user = await requireUser("/profile");
   const lang = await getLang();
   const T = ME[lang].profile;
-  const next = params.next?.startsWith("/") ? params.next : "/meetups";
+  const next = safePath(params.next);
   const field = "field h-12 text-base";
   const label = "mb-2 block text-[15px] font-bold";
   const pref = parseSlots(user.prefSlots);
@@ -85,6 +87,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </div>
         </div>
       </form>
+      <p className="mt-6 text-center"><Link href="/account" className="btn-link">{lang === "en" ? "Delete my account" : "注销账号"}</Link></p>
     </div>
   );
 }

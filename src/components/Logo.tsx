@@ -38,3 +38,14 @@ export function Wordmark({ lang, height = 28, className = "" }: { lang: "zh" | "
     </svg>
   );
 }
+
+/** 分享预览图里用的字标：next/og 不支持 className，颜色直接给。 */
+export function LogoPath({ lang, height, color }: { lang: "zh" | "en"; height: number; color: string }) {
+  const box = lang === "en" ? EN_VIEWBOX : VIEWBOX;
+  const [, , w, h] = box.split(" ").map(Number);
+  return (
+    <svg viewBox={box} height={height} width={(height * w) / h}>
+      <path d={lang === "en" ? EN_PATH : PATH} fill={color} />
+    </svg>
+  );
+}

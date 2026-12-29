@@ -35,7 +35,7 @@ export default async function NewMeetupPage({ searchParams }: { searchParams: Pr
       <p className="mb-5 text-sm text-muted">
         {en ? "Resume swaps, mock interviews, study groups, industry talks: say what it's for. In-person plans must be in public places." : "改简历、模拟面试、学习小组、行业分享都可以，写清楚想聊什么。线下只能约在公共场所。"}
       </p>
-      <Notice params={params} />
+      <Notice params={params} lang={lang} />
       <NewMeetupForm
         lang={lang}
         me={{ nickname: user.nickname, avatarUrl: user.avatarUrl }}

@@ -32,7 +32,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     self ? 0 : db.block.count({ where: { OR: [{ blockerId: viewer.id, blockedId: id }, { blockerId: id, blockedId: viewer.id }] } }),
     self ? ([] as string[]) : getFriendIds(viewer.id),
   ]);
-  if (!person || blocked) notFound();
+  if (!person || person.deletedAt || blocked) notFound();
   const phase = (m: (typeof theirs)[number]) => meetupPhase(m, m.members.length, now);
   const shared = theirs.filter((m) => m.members.some((x) => x.userId === viewer.id) && ["FORMED", "ENDED"].includes(phase(m)));
   if (!self && !shared.length) notFound();
@@ -42,7 +42,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const ended = theirs.filter((m) => phase(m) === "ENDED");
   const together = self ? 0 : shared.filter((m) => phase(m) === "ENDED").length;
   const facts = (u: typeof viewer) => ({ tags: parseList(u.tags), cuisines: parseList(u.cuisines), school: u.school, major: u.major });
-  const common = self ? [] : commonGround(facts(viewer), facts(person));
+  const common = self ? [] : commonGround(facts(viewer), facts(person), lang);
 
   return (
     <div className="pt-2 lg:pt-4">

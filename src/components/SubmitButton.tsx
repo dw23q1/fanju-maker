@@ -5,7 +5,7 @@ export function SubmitButton({ children, className = "btn", pendingText }: { chi
   const { pending } = useFormStatus();
   return (
     <button type="submit" className={className} disabled={pending}>
-      {pending ? (pendingText ?? "处理中…") : children}
+      {pending ? (pendingText ?? (document.documentElement.lang === "en" ? "Working…" : "处理中…")) : children}
     </button>
   );
 }

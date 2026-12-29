@@ -21,7 +21,7 @@ import { AGE_RANGES, AREAS, CATEGORIES, MAX_SIZE_RANGE, MAX_TAGS, MIN_TO_DEPART,
 import { db } from "@/lib/db";
 import { toList } from "@/lib/json";
 import { active, canSee, hasRoom, loadMeetup, membershipOf, phaseOf } from "@/lib/meetups";
-import { afterLogin, hasOwnPhoto, isProfileComplete } from "@/lib/profile";
+import { afterLogin, hasOwnPhoto, isProfileComplete, safePath } from "@/lib/profile";
 import { hasStarted } from "@/lib/rules";
 import { runMatching } from "@/lib/runMatching";
 import { getAvoidSet, getFriendIds, isRestricted } from "@/lib/social";
@@ -32,23 +32,24 @@ import { cleanGoalTitle, cleanTakeaway, GOAL_TITLE_MAX, isStage, STEP_SUB_MAX } 
 import { MAX_STEPS, planSteps } from "@/lib/plans";
 import { parseSlots, slotsFromForm } from "@/lib/slots";
 import { getLang } from "@/lib/i18n";
-import { notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
+import { notifyCancelled, notifyIfFormed, notifyInvited, notifyTimePicked, pushInApp } from "@/lib/notify";
 import { LANG_COOKIE, parseLang } from "@/lib/lang";
 
 const fail = (path: string, msg: string): never => {
-  const sep = path.includes("?") ? "&" : "?";
-  redirect(`${path}${sep}error=${encodeURIComponent(msg)}`);
+  // 参数要放在 #锚点 前面，否则页面读不到报错
+  const [base, hash] = path.split("#");
+  redirect(`${base}${base.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
 };
 
-const safeNext = (v: FormDataEntryValue | null) => {
-  const s = typeof v === "string" ? v : "";
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/meetups";
-};
+const safeNext = (v: FormDataEntryValue | null) => safePath(typeof v === "string" ? v : "");
 
 /** 切换界面语言（中文 / EN），一年有效。 */
 export async function setLang(formData: FormData) {
   const lang = parseLang(String(formData.get("lang") ?? ""));
   (await cookies()).set(LANG_COOKIE, lang, { path: "/", sameSite: "lax", maxAge: 365 * 86400 });
+  // 邮件跟着界面语言走
+  const user = await getCurrentUser();
+  if (user && user.lang !== lang) await db.user.update({ where: { id: user.id }, data: { lang } });
   redirect(safeNext(formData.get("back")));
 }
 
@@ -74,7 +75,7 @@ export async function emailLogin(formData: FormData) {
   const link = `${appUrl()}/api/auth/email?token=${token}&next=${encodeURIComponent(next)}`;
   let sent = true;
   try {
-    await sendLoginEmail(email, link);
+    await sendLoginEmail(email, link, await getLang());
   } catch (e) {
     console.error(e);
     sent = false;
@@ -312,7 +313,7 @@ export async function createMeetup(formData: FormData) {
 /** 报名规则：资料完整、没满、不和“不想再见”的人同桌、缺席过多不能报陌生人局。 */
 async function joinError(meetupId: string, userId: string, token?: string | null) {
   const m = await loadMeetup(meetupId);
-  if (!m) return "饭局不存在";
+  if (!m) return "这个局不存在";
   if (!canSee(m, userId, token)) return "这是熟人局，需要邀请链接";
   const phase = phaseOf(m);
   if (!["PLANNING", "OPEN"].includes(phase)) return phase === "FORMED" ? "已经发车了，不能再加入" : "这个局已经不能加入了";
@@ -320,9 +321,9 @@ async function joinError(meetupId: string, userId: string, token?: string | null
   if (membershipOf(m, userId)) return null;
   if (!hasRoom(m, active(m.members).length)) return "人满了";
   const avoid = await getAvoidSet(userId);
-  if (active(m.members).some((x) => avoid.has(x.userId))) return "这个饭局暂时无法加入";
+  if (active(m.members).some((x) => avoid.has(x.userId))) return "这个局暂时无法加入";
   const invited = m.invites.some((i) => i.userId === userId) || token === m.inviteToken;
-  if (!invited && (await isRestricted(userId))) return "缺席记录较多，暂时不能报名陌生人饭局（可以在“我的”里申诉）";
+  if (!invited && (await isRestricted(userId))) return "缺席记录较多，暂时不能报名陌生人的局（可以在“我”的局履历里申诉）";
   return null;
 }
 
@@ -358,7 +359,7 @@ export async function joinMeetup(meetupId: string, token: string | null, formDat
 export async function leaveMeetup(meetupId: string) {
   const user = await requireUser(`/meetups/${meetupId}`);
   const m = await loadMeetup(meetupId);
-  if (!m) fail("/meetups", "饭局不存在");
+  if (!m) fail("/meetups", "这个局不存在");
   if (m!.hostId === user.id && m!.mode === "USER") fail(`/meetups/${meetupId}`, "发起人请用“取消这个局”");
   if (hasStarted(m!.startsAt)) fail(`/meetups/${meetupId}`, "已经开始了，不能退出");
   await db.meetupMember.updateMany({
@@ -444,11 +445,12 @@ export async function confirmAttendance(meetupId: string) {
 
 export async function cancelMeetup(meetupId: string) {
   const user = await requireUser(`/meetups/${meetupId}`);
-  const m = await db.meetup.findUnique({ where: { id: meetupId } });
+  const m = await loadMeetup(meetupId);
   if (!m || m.hostId !== user.id) fail(`/meetups/${meetupId}`, "只有发起人能取消");
+  if (m!.cancelled) redirect(`/meetups/${meetupId}`);
+  if (phaseOf(m!) === "ENDED") fail(`/meetups/${meetupId}`, "这个局已经结束，不能取消");
   await db.meetup.update({ where: { id: meetupId }, data: { cancelled: true } });
-  const members = await db.meetupMember.findMany({ where: { meetupId, cancelledAt: null }, select: { userId: true } });
-  await pushInApp(members.map((x) => x.userId), "CANCELLED", meetupId, user.id);
+  await notifyCancelled(meetupId);
   redirect(`/meetups/${meetupId}`);
 }
 
@@ -460,7 +462,7 @@ export async function postMessage(meetupId: string, formData: FormData) {
   const body = String(formData.get("body") ?? "").trim().slice(0, 200);
   if (!m || !body) redirect(`/meetups/${meetupId}`);
   const phase = phaseOf(m!);
-  if (!membershipOf(m!, user.id) || !["FORMED"].includes(phase)) fail(`/meetups/${meetupId}`, "留言板只在成局后、饭局结束前开放");
+  if (!membershipOf(m!, user.id) || !["FORMED"].includes(phase)) fail(`/meetups/${meetupId}`, "留言板只在发车后、结束前开放");
   await db.meetupMessage.create({ data: { meetupId, userId: user.id, body } });
   revalidatePath(`/meetups/${meetupId}`);
   redirect(`/meetups/${meetupId}?posted=1#board`);
@@ -471,8 +473,8 @@ export async function postMessage(meetupId: string, formData: FormData) {
 export async function submitRatings(meetupId: string, formData: FormData) {
   const user = await requireUser(`/meetups/${meetupId}`);
   const m = await loadMeetup(meetupId);
-  if (!m || phaseOf(m) !== "ENDED" || !membershipOf(m, user.id)) fail(`/meetups/${meetupId}`, "饭局结束后才能选");
-  const others = active(m!.members).filter((x) => x.userId !== user.id);
+  if (!m || phaseOf(m) !== "ENDED" || !membershipOf(m, user.id)) fail(`/meetups/${meetupId}`, "局结束后才能选");
+  const others = active(m!.members).filter((x) => x.userId !== user.id && !x.user.deletedAt);
   for (const o of others) {
     const value = String(formData.get(`r_${o.userId}`) ?? "");
     if (!["AGAIN", "NEUTRAL", "NEVER"].includes(value)) continue;
@@ -491,7 +493,7 @@ export async function reportNoShow(meetupId: string, reportedId: string) {
   const user = await requireUser(`/meetups/${meetupId}`);
   const m = await loadMeetup(meetupId);
   if (!m || !hasStarted(m.startsAt) || !membershipOf(m, user.id) || !membershipOf(m, reportedId) || reportedId === user.id)
-    fail(`/meetups/${meetupId}`, "只能在饭局开始后举报同桌缺席");
+    fail(`/meetups/${meetupId}`, "只能在开始后举报同桌缺席");
   await db.report.upsert({
     where: { reporterId_reportedId_meetupId_kind: { reporterId: user.id, reportedId, meetupId, kind: "NO_SHOW" } },
     create: { reporterId: user.id, reportedId, meetupId, kind: "NO_SHOW" },
@@ -507,11 +509,10 @@ export async function reportUser(formData: FormData) {
   const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
   const back = meetupId ? `/meetups/${meetupId}` : "/friends";
   if (!reportedId || reportedId === user.id) fail(back, "举报对象不对");
-  await db.report.upsert({
-    where: { reporterId_reportedId_meetupId_kind: { reporterId: user.id, reportedId, meetupId: meetupId as string, kind: "ABUSE" } },
-    create: { reporterId: user.id, reportedId, meetupId, kind: "ABUSE", note },
-    update: { note },
-  });
+  // meetupId 可能为空，空值不能用唯一键 upsert
+  const old = await db.report.findFirst({ where: { reporterId: user.id, reportedId, meetupId, kind: "ABUSE" } });
+  if (old) await db.report.update({ where: { id: old.id }, data: { note } });
+  else await db.report.create({ data: { reporterId: user.id, reportedId, meetupId, kind: "ABUSE", note } });
   await db.block.upsert({
     where: { blockerId_blockedId: { blockerId: user.id, blockedId: reportedId } },
     create: { blockerId: user.id, blockedId: reportedId },
@@ -552,10 +553,11 @@ export async function vote(meetupId: string, formData: FormData) {
   const token = String(formData.get("t") ?? "") || null;
   const back = `/meetups/${meetupId}${token ? `?t=${token}` : ""}#poll`;
   const m = await loadMeetup(meetupId);
-  if (!m) fail("/", "饭局不存在");
+  if (!m) fail("/", "这个局不存在");
   const user = await getCurrentUser();
   if (!canSee(m!, user?.id ?? null, token)) fail("/", "需要邀请链接");
   if (m!.startsAt) fail(back, "时间已经定了");
+  if (m!.cancelled) fail(back, "这个局已经不能投票了");
 
   let voterKey: string;
   let name: string;
@@ -592,6 +594,8 @@ export async function pickTime(meetupId: string, optionId: string) {
   if (!m || m.hostId !== user.id) fail(`/meetups/${meetupId}`, "只有发起人能定时间");
   const opt = m!.pollOptions.find((o) => o.id === optionId);
   if (!opt) fail(`/meetups/${meetupId}`, "候选时间不存在");
+  if (m!.startsAt || m!.cancelled) fail(`/meetups/${meetupId}`, "时间已经定了");
+  if (opt!.startsAt <= new Date()) fail(`/meetups/${meetupId}`, "这个时间已经过了，请选别的");
   await db.meetup.update({ where: { id: meetupId }, data: { startsAt: opt!.startsAt } });
   await notifyTimePicked(meetupId);
   redirect(`/meetups/${meetupId}?picked=1`);
@@ -606,7 +610,7 @@ export async function requestMatch(formData: FormData) {
   const slot = upcomingSlots().find((s) => s.getTime() === slotMs);
   if (!slot) fail("/match", "请选择一个可报名的时段");
   if (!(AREAS as readonly string[]).includes(area)) fail("/match", "请选择区域");
-  if (await isRestricted(user.id)) fail("/match", "缺席记录较多，暂时不能报名（可以在“我的”里申诉）");
+  if (await isRestricted(user.id)) fail("/match", "缺席记录较多，暂时不能报名（可以在“我”的局履历里申诉）");
   await db.matchRequest.upsert({
     where: { userId_slot: { userId: user.id, slot: slot! } },
     create: { userId: user.id, slot: slot!, area },
